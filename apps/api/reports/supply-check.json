@@ -1,0 +1,906 @@
+{
+  "ranAt": "2026-12-16T15:47:01.683Z",
+  "seconds": 94,
+  "slugsTried": 268,
+  "boardsFound": 87,
+  "boardsWithIndiaRoles": 57,
+  "boardsWithIndiaFresherRoles": 33,
+  "postingsTotal": 12545,
+  "postingsIndia": 1421,
+  "postingsIndiaFresher": 157,
+  "boards": [
+    {
+      "ats": "lever",
+      "token": "paytm",
+      "company": "paytm",
+      "total": 187,
+      "india": 183,
+      "indiaFresher": 25,
+      "samples": [
+        "Associate - Motor Insurance — Noida, Uttar Pradesh, India",
+        "Associate - User Growth (Field Marketing) — Noida, Uttar Pradesh / Bangalore, Karnataka / Pune, Maharashtra / Chennai, Tamil Nadu / Hyderabad, Telangana / Ahmedabad, Gujarat / Jaipur, Rajasthan / Delhi-NCR / Thane,Maharashtra / Mumbai, Maharashtra / Kolkata, West Bengal / Kavali, Andhra Pradesh / Chittoor, Andhra Pradesh / Surat, Gujarat / Kurnool, Andhra Pradesh, India / Remote",
+        "Credit Risk Analyst — Noida, Uttar Pradesh, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "twilio",
+      "company": "Twilio",
+      "total": 102,
+      "india": 36,
+      "indiaFresher": 12,
+      "samples": [
+        "Billing Operations Analyst 1 — Remote - Mexico / Remote - Mexico",
+        "Compliance Operations Specialist — Remote - Colombia / Remote - Colombia",
+        "Onboarding Operations Specialist 1 — Remote - India / Remote - India"
+      ]
+    },
+    {
+      "ats": "lever",
+      "token": "hevodata",
+      "company": "hevodata",
+      "total": 39,
+      "india": 38,
+      "indiaFresher": 10,
+      "samples": [
+        "Associate Account Executive (SMB - US) — Bengaluru, India, India",
+        "Associate SDE — Bangalore, India, India",
+        "Associate Software Development Engineer (SDE) Intern — Bangalore, India, India"
+      ]
+    },
+    {
+      "ats": "lever",
+      "token": "zeta",
+      "company": "zeta",
+      "total": 32,
+      "india": 26,
+      "indiaFresher": 10,
+      "samples": [
+        "Analyst II - SIEM/SecOps — Hyderabad, India",
+        "DevSecOps Engineer II — Hyderabad, India",
+        "Intern - People Partner — Bangalore - DD, India"
+      ]
+    },
+    {
+      "ats": "ashby",
+      "token": "sarvam",
+      "company": "sarvam",
+      "total": 45,
+      "india": 45,
+      "indiaFresher": 9,
+      "samples": [
+        "Software Development Engineer 2 — Delhi, India",
+        "Embedded Data Scientist — Delhi, India",
+        "Software Development Engineer 2, Frontend — Delhi, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "samsara",
+      "company": "Samsara",
+      "total": 305,
+      "india": 67,
+      "indiaFresher": 8,
+      "samples": [
+        "Accounts Payable Specialist — Remote - Mexico / Remote - Mexico",
+        "Business Technology Engineer II — Bengaluru - BLR2 / Remote - India",
+        "Collections Analyst I — Remote - Mexico / Remote - Mexico"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "stripe",
+      "company": "Stripe",
+      "total": 737,
+      "india": 51,
+      "indiaFresher": 8,
+      "samples": [
+        "Credit Risk Operations Associate — Bangalore  / India Locations",
+        "Fraud Operations Associate (Mandarin Speaking) — Bengaluru / India Locations",
+        "People Support Associate (Core Ops) — Bangalore / India Locations"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "zscaler",
+      "company": "Zscaler",
+      "total": 348,
+      "india": 102,
+      "indiaFresher": 6,
+      "samples": [
+        "Customer Support Associate I — Bangalore, IND; Mohali, IND / Mohali, IND",
+        "Financial Representative, Accounts Payable — Mohali, IND / Mohali, IND",
+        "Production Engineer (SRE/Dev - Python) — Bangalore, IND / Bangalore, IND"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "sigmoid",
+      "company": "Sigmoid",
+      "total": 46,
+      "india": 42,
+      "indiaFresher": 6,
+      "samples": [
+        "DataOps Engineer I — Bengaluru, Karnataka, India / Bengaluru, Karnataka, India",
+        "DataOps Engineer II — Bengaluru, Karnataka, India / Bengaluru, Karnataka, India",
+        "DataOps / MLOps Engineer II — Bengaluru, Karnataka, India / Bengaluru, Karnataka, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "mongodb",
+      "company": "MongoDB",
+      "total": 450,
+      "india": 87,
+      "indiaFresher": 5,
+      "samples": [
+        "Associate Recruiter — Gurugram / Gurugram, Haryana, India",
+        "Associate TSE — Gurugram / Gurugram, Haryana, India",
+        "Real Estate Analyst — Bengaluru; Gurugram / Gurugram, Haryana, India"
+      ]
+    },
+    {
+      "ats": "ashby",
+      "token": "snowflake",
+      "company": "snowflake",
+      "total": 406,
+      "india": 28,
+      "indiaFresher": 5,
+      "samples": [
+        "Sales Development Representative (Outbound) — IN-Mumbai-MSO, India / IN-Mumbai-MSO / Remote",
+        "Cloud Support Engineer (Night Shift) — IN-Pune, India",
+        "Account Executive, Acquisition Brazil — BR-Brazil-Remote / Remote"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "groww",
+      "company": "Groww",
+      "total": 10,
+      "india": 10,
+      "indiaFresher": 5,
+      "samples": [
+        "Associate - Enterprise Risk Management — Bengaluru, India / Bengaluru-VTP, India",
+        "Associate - Influencer Marketing — Bengaluru-VTP, India / Bengaluru-VTP, India",
+        "Finance Content Creator — Bengaluru, India / Bengaluru-VTP, India"
+      ]
+    },
+    {
+      "ats": "lever",
+      "token": "cred",
+      "company": "cred",
+      "total": 9,
+      "india": 9,
+      "indiaFresher": 5,
+      "samples": [
+        "associate legal counsel — bengaluru, India",
+        "business analyst – business finance, strategy, and ir — bengaluru, India",
+        "CRED store- growth and traffic — bengaluru, India"
+      ]
+    },
+    {
+      "ats": "lever",
+      "token": "fampay",
+      "company": "fampay",
+      "total": 9,
+      "india": 9,
+      "indiaFresher": 5,
+      "samples": [
+        "People Operations Associate — Bengaluru, India",
+        "People Operations Intern — Bengaluru, India",
+        "SDE 2 Infra — Bengaluru, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "okta",
+      "company": "Okta",
+      "total": 345,
+      "india": 112,
+      "indiaFresher": 4,
+      "samples": [
+        "Benefits Operations Specialist — Bengaluru / Bengaluru",
+        "Deal Operations Support — Philippines Remote / Philippines Remote",
+        "Payroll Accountant — Bengaluru, India / Bengaluru"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "rubrik",
+      "company": "Rubrik Job Board",
+      "total": 233,
+      "india": 39,
+      "indiaFresher": 4,
+      "samples": [
+        "Order Fulfilment Specialist — Bangalore / Bangalore East, Bengaluru, Karnataka, India",
+        "Product Management Intern — Bangalore / Bangalore East, Bengaluru, Karnataka, India",
+        "Software Engineer - Enterprise Apps — Bangalore  / Bangalore East, Bengaluru, Karnataka, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "stage",
+      "company": "Careers at KKR",
+      "total": 122,
+      "india": 19,
+      "indiaFresher": 4,
+      "samples": [
+        "Financial Controller - Credit Operating Company - Associate — Gurugram / Gurugram",
+        "Fund Controller - Credit Fund Controllership - Associate — Gurugram / Gurugram",
+        "Fund Controller- Special Purpose Vehicles Controllership - Associate — Gurugram / Gurugram"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "affirm",
+      "company": "Affirm",
+      "total": 220,
+      "india": 20,
+      "indiaFresher": 3,
+      "samples": [
+        "Internal Controls Specialist II — Remote Poland / Remote Poland",
+        "Software Engineer II, Fullstack (Repayment UX) — Remote Poland / Remote Poland / Remote Spain",
+        "Software Engineer II, Fullstack (Repayment UX) — Remote Spain / Remote Poland / Remote Spain"
+      ]
+    },
+    {
+      "ats": "ashby",
+      "token": "airwallex",
+      "company": "airwallex",
+      "total": 528,
+      "india": 15,
+      "indiaFresher": 3,
+      "samples": [
+        "Associate Account Executive, AMER Region — IN - Bangalore, India",
+        "Inbound Sales Representative, SME & Growth, AMER — IN - Bangalore, India",
+        "Inbound Sales Representative, SME & Growth, SEA — IN - Bangalore, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "razorpaysoftwareprivatelimited",
+      "company": "Razorpay Software Private Limited",
+      "total": 22,
+      "india": 18,
+      "indiaFresher": 2,
+      "samples": [
+        "Communication Designer — Bengaluru / Corporate",
+        "Executive, Group Compliance — Bengaluru / Corporate"
+      ]
+    },
+    {
+      "ats": "ashby",
+      "token": "bureau",
+      "company": "bureau",
+      "total": 19,
+      "india": 17,
+      "indiaFresher": 2,
+      "samples": [
+        "Finance Associate — Bangalore, India",
+        "Sales Support Executive — Mumbai, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "toast",
+      "company": "Toast",
+      "total": 310,
+      "india": 16,
+      "indiaFresher": 2,
+      "samples": [
+        "QA Engineer II — Bengaluru, Karnataka ,India / Bengaluru, Karnataka, India",
+        "Tax Operations Specialist I — Chennai / Chennai, Tamil Nadu, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "coinbase",
+      "company": "Coinbase",
+      "total": 225,
+      "india": 13,
+      "indiaFresher": 2,
+      "samples": [
+        "Enterprise Risk Management Analyst — Remote - Luxembourg / Remote - Luxembourg",
+        "Prime Operations Assistant — Remote - Argentina / Remote - Argentina"
+      ]
+    },
+    {
+      "ats": "lever",
+      "token": "nium",
+      "company": "nium",
+      "total": 39,
+      "india": 13,
+      "indiaFresher": 2,
+      "samples": [
+        "Consultant - Payments Operations — Mumbai, India",
+        "Data Engineer II — Mumbai, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "glance",
+      "company": "Glance",
+      "total": 25,
+      "india": 12,
+      "indiaFresher": 2,
+      "samples": [
+        "Applied Scientist II - Recommendation — Bangalore / Bangalore, Karnataka, India",
+        "SDET II (Japan Market) — Bangalore, Karnataka, India / Bangalore, Karnataka, India"
+      ]
+    },
+    {
+      "ats": "lever",
+      "token": "meesho",
+      "company": "meesho",
+      "total": 64,
+      "india": 64,
+      "indiaFresher": 1,
+      "samples": [
+        "Trainee - Recruitment Coordinator — Bangalore, Karnataka, India"
+      ]
+    },
+    {
+      "ats": "ashby",
+      "token": "supabase",
+      "company": "supabase",
+      "total": 81,
+      "india": 58,
+      "indiaFresher": 1,
+      "samples": [
+        "Billing Support Specialist — Remote, Global"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "inmobi",
+      "company": "InMobi ",
+      "total": 66,
+      "india": 40,
+      "indiaFresher": 1,
+      "samples": [
+        "Machine Learning Engineer II - Backend — Bengaluru / Bangalore, Karnataka, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "cloudflare",
+      "company": "Cloudflare",
+      "total": 553,
+      "india": 27,
+      "indiaFresher": 1,
+      "samples": [
+        "Response Engineer (Application & Network Security) — In-Office / Remote India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "elastic",
+      "company": "Elastic",
+      "total": 307,
+      "india": 11,
+      "indiaFresher": 1,
+      "samples": [
+        "Associate, Marketing Operations — Bangalore, India / India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "datadog",
+      "company": "Datadog",
+      "total": 402,
+      "india": 10,
+      "indiaFresher": 1,
+      "samples": [
+        "Commercial Account Executive — Bangalore, India / Bangalore"
+      ]
+    },
+    {
+      "ats": "ashby",
+      "token": "atlan",
+      "company": "atlan",
+      "total": 9,
+      "india": 5,
+      "indiaFresher": 1,
+      "samples": [
+        "Business Development Representative — India / Remote"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "devrev",
+      "company": "DevRev",
+      "total": 2,
+      "india": 2,
+      "indiaFresher": 1,
+      "samples": [
+        "Sales Development Representative — Bangalore, India / Bangalore, India"
+      ]
+    },
+    {
+      "ats": "greenhouse",
+      "token": "databricks",
+      "company": "Databricks",
+      "total": 781,
+      "india": 65,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "gitlab",
+      "company": "GitLab",
+      "total": 238,
+      "india": 14,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "openai",
+      "company": "openai",
+      "total": 904,
+      "india": 12,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "elevenlabs",
+      "company": "elevenlabs",
+      "total": 92,
+      "india": 10,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "sumologic",
+      "company": "Sumo Logic",
+      "total": 28,
+      "india": 10,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "airbnb",
+      "company": "Airbnb",
+      "total": 173,
+      "india": 8,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "anthropic",
+      "company": "Anthropic",
+      "total": 716,
+      "india": 8,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "newrelic",
+      "company": "New Relic",
+      "total": 42,
+      "india": 8,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "harnessinc",
+      "company": "Harness ",
+      "total": 58,
+      "india": 6,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "druva",
+      "company": "Druva",
+      "total": 18,
+      "india": 5,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "turing",
+      "company": "Turing",
+      "total": 30,
+      "india": 5,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "yugabyte",
+      "company": "YugabyteDB",
+      "total": 20,
+      "india": 5,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "observeai",
+      "company": "Observe.AI",
+      "total": 8,
+      "india": 4,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "neo4j",
+      "company": "Neo4j",
+      "total": 56,
+      "india": 3,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "lever",
+      "token": "pocketfm",
+      "company": "pocketfm",
+      "total": 10,
+      "india": 2,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "doordashusa",
+      "company": "DoorDash USA",
+      "total": 402,
+      "india": 2,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "redis",
+      "company": "redis",
+      "total": 28,
+      "india": 2,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "duolingo",
+      "company": "Duolingo",
+      "total": 60,
+      "india": 2,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "lever",
+      "token": "fi",
+      "company": "fi",
+      "total": 5,
+      "india": 1,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "instacart",
+      "company": "Instacart",
+      "total": 103,
+      "india": 1,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "notion",
+      "company": "notion",
+      "total": 169,
+      "india": 1,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "replit",
+      "company": "replit",
+      "total": 33,
+      "india": 1,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "figma",
+      "company": "Figma",
+      "total": 153,
+      "india": 1,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "sofi",
+      "company": "SoFi",
+      "total": 61,
+      "india": 1,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "lever",
+      "token": "eternal",
+      "company": "eternal",
+      "total": 4,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "slice",
+      "company": "Slice",
+      "total": 8,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "navi",
+      "company": "navi",
+      "total": 5,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "scaler",
+      "company": "scaler",
+      "total": 3,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "leap",
+      "company": "leap",
+      "total": 13,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "lever",
+      "token": "hevo",
+      "company": "hevo",
+      "total": 1,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "clear",
+      "company": "CLEAR - Corporate",
+      "total": 65,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "remote",
+      "company": "General Assembly Remote Jobs ",
+      "total": 2,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "robinhood",
+      "company": "Robinhood",
+      "total": 185,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "plaid",
+      "company": "plaid",
+      "total": 134,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "brex",
+      "company": "Brex",
+      "total": 273,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "ramp",
+      "company": "RAMP",
+      "total": 1,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "ramp",
+      "company": "ramp",
+      "total": 185,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "linear",
+      "company": "linear",
+      "total": 32,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "vercel",
+      "company": "Vercel",
+      "total": 77,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "posthog",
+      "company": "posthog",
+      "total": 11,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "miro",
+      "company": "miro",
+      "total": 11,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "intercom",
+      "company": "Fin",
+      "total": 151,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "dropbox",
+      "company": "Dropbox",
+      "total": 81,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "asana",
+      "company": "Asana",
+      "total": 119,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "pagerduty",
+      "company": "PagerDuty",
+      "total": 54,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "cockroachlabs",
+      "company": "Cockroach Labs",
+      "total": 7,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "tiger",
+      "company": "tiger",
+      "total": 4,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "wise",
+      "company": "Wise Worksite Field Sales ",
+      "total": 18,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "ashby",
+      "token": "thoughtworks",
+      "company": "thoughtworks",
+      "total": 53,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "discord",
+      "company": "Discord",
+      "total": 26,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "reddit",
+      "company": "Reddit",
+      "total": 179,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "lyft",
+      "company": "Lyft",
+      "total": 147,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "pinterest",
+      "company": "Pinterest",
+      "total": 135,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    },
+    {
+      "ats": "greenhouse",
+      "token": "chime",
+      "company": "Chime Financial, Inc",
+      "total": 76,
+      "india": 0,
+      "indiaFresher": 0,
+      "samples": []
+    }
+  ]
+}

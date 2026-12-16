@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1.7
+# Caddy serving the built web app and routing /api to the API containers.
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
+RUN corepack enable
+WORKDIR /repo
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --store-dir /pnpm/store --filter "@jobradar/web..."
+COPY packages/shared packages/shared
+COPY apps/web apps/web
+RUN pnpm --filter @jobradar/web build
+
+FROM caddy:2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /repo/apps/web/dist /srv

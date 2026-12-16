@@ -1,0 +1,27 @@
+{
+  "name": "job-radar",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @jobradar/api --filter @jobradar/web dev",
+    "dev:api": "pnpm --filter @jobradar/api dev",
+    "dev:web": "pnpm --filter @jobradar/web dev",
+    "worker": "pnpm --filter @jobradar/api worker",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build",
+    "db:migrate": "pnpm --filter @jobradar/api db:migrate",
+    "supply-check": "pnpm --filter @jobradar/api supply-check",
+    "db:seed": "pnpm --filter @jobradar/api db:seed",
+    "db:reclassify": "pnpm --filter @jobradar/api db:reclassify"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

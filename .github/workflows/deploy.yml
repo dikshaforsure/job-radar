@@ -1,0 +1,91 @@
+name: Deploy
+
+# main → tests → arm64 images on GHCR → SSH to the Oracle VM → scripts/deploy.sh <sha>.
+# The SSH step runs only when the repository variable DEPLOY_ENABLED is "true", so images build
+# before the server exists. Roll back by re-running this workflow on an older commit, or on the
+# server: ./scripts/deploy.sh <older sha>.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        image: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rm -f .npmrc
+      - name: Image name
+        id: name
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/job-radar" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.${{ matrix.image }}
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.name.outputs.prefix }}-${{ matrix.image }}:${{ github.sha }}
+            ${{ steps.name.outputs.prefix }}-${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          provenance: false
+
+  deploy:
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join the tailnet
+        if: vars.USE_TAILSCALE == 'true'
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - name: SSH key
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Copy compose files and scripts
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          scp deploy/docker-compose.yml "deploy@$HOST:/opt/jobradar/docker-compose.yml"
+          scp deploy/scripts/deploy.sh deploy/scripts/backup.sh "deploy@$HOST:/opt/jobradar/scripts/"
+          scp deploy/alloy/config.alloy "deploy@$HOST:/opt/jobradar/alloy/config.alloy"
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: ssh "deploy@$HOST" "chmod +x /opt/jobradar/scripts/*.sh && /opt/jobradar/scripts/deploy.sh ${{ github.sha }}"
+      - name: Smoke check
+        if: vars.PUBLIC_URL != ''
+        run: curl -fsS --retry 5 --retry-delay 5 "${{ vars.PUBLIC_URL }}/api/health"

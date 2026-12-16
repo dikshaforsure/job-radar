@@ -1,0 +1,66 @@
+import * as Sentry from "@sentry/node";
+import { PgBoss } from "pg-boss";
+import { env } from "./config.js";
+import { logger } from "./lib/logger.js";
+import { pool } from "./db/client.js";
+import { aiExtractJob, companiesDue, ingestCompany } from "./services/jobs.js";
+import { sendDailyDigests } from "./services/digest.js";
+
+if (env.SENTRY_DSN) Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
+
+const Q = {
+  scan: "ingest-scan",
+  company: "ingest-company",
+  extract: "extract-job",
+  digest: "daily-digest",
+} as const;
+
+const boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: "pgboss" });
+boss.on("error", (err) => logger.error({ err }, "pg-boss error"));
+
+await boss.start();
+for (const name of Object.values(Q)) await boss.createQueue(name);
+
+// Every 10 minutes, queue the company boards that are due. Each board then runs as its own job
+// (retries, backoff and concurrency per job), so one slow board never blocks the rest.
+await boss.schedule(Q.scan, "*/10 * * * *");
+// 03:30 UTC = 09:00 IST.
+await boss.schedule(Q.digest, "30 3 * * *");
+
+await boss.work(Q.scan, async () => {
+  const due = await companiesDue(100);
+  for (const c of due) await boss.send(Q.company, { companyId: c.id }, { singletonKey: `company-${c.id}`, retryLimit: 2, retryBackoff: true });
+  logger.info({ queued: due.length }, "ingest scan");
+});
+
+await boss.work<{ companyId: number }>(Q.company, { batchSize: 4 }, async (batch) => {
+  await Promise.all(
+    batch.map(async (job) => {
+      const r = await ingestCompany(job.data.companyId);
+      for (const id of r.toExtract) await boss.send(Q.extract, { jobId: id }, { singletonKey: `extract-${id}`, retryLimit: 1 });
+      logger.info({ companyId: job.data.companyId, status: r.status, total: r.total, toExtract: r.toExtract.length }, "ingested");
+    }),
+  );
+});
+
+// AI extraction is throttled so it stays under provider rate limits and the daily budget.
+await boss.work<{ jobId: string }>(Q.extract, { batchSize: 1, pollingIntervalSeconds: 4 }, async ([job]) => {
+  if (job) await aiExtractJob(job.data.jobId);
+});
+
+await boss.work(Q.digest, async () => {
+  const r = await sendDailyDigests();
+  logger.info(r, "daily digest");
+});
+
+// Kick off a scan right away on start.
+await boss.send(Q.scan, {});
+logger.info("worker started");
+
+const shutdown = async () => {
+  await boss.stop({ graceful: true, timeout: 20_000 });
+  await pool.end();
+  process.exit(0);
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

@@ -1,0 +1,114 @@
+# Job Radar on one Oracle A1 VM (4 OCPU / 24 GB, arm64).
+# Lives in /opt/jobradar next to its .env (see env.production.example). No port is open to the
+# internet: Cloudflare Tunnel dials out, and Postgres sits on an internal-only network.
+name: jobradar
+
+x-app: &app
+  image: ${IMAGE_PREFIX:?set IMAGE_PREFIX in .env}-api:${TAG:-latest}
+  env_file: .env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgres://jobradar:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/jobradar
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [db, app]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  caddy:
+    image: ${IMAGE_PREFIX}-web:${TAG:-latest}
+    restart: unless-stopped
+    # Loopback only, for checks from the VM itself (curl localhost:8080/api/health).
+    ports: ["127.0.0.1:8080:80"]
+    networks: [app]
+    logging: *logging
+    depends_on: [api1, api2]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest  # pin to a version or digest after the first good deploy
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
+    networks: [app]
+    logging: *logging
+    depends_on: [caddy]
+
+  api1: &api
+    <<: *app
+    command: ["node", "dist/server.js"]
+    deploy: { resources: { limits: { memory: 1g } } }
+  api2: *api
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    healthcheck: { disable: true }
+    stop_grace_period: 60s
+    deploy: { resources: { limits: { memory: 1536m } } }
+
+  # One-off: `docker compose run --rm migrate` (deploy.sh runs it before restarting the API).
+  migrate:
+    <<: *app
+    command: ["node", "dist/migrate.js"]
+    restart: "no"
+    healthcheck: { disable: true }
+    networks: [db]
+    profiles: [tools]
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: jobradar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: jobradar
+    command: >
+      postgres
+      -c shared_buffers=6GB
+      -c effective_cache_size=16GB
+      -c work_mem=32MB
+      -c maintenance_work_mem=1GB
+      -c max_connections=100
+      -c wal_compression=on
+      -c random_page_cost=1.1
+    shm_size: 1g
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobradar -d jobradar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [db]
+    logging: *logging
+
+  # Optional: `docker compose --profile observability up -d alloy` ships container logs to Grafana Cloud.
+  alloy:
+    image: grafana/alloy:latest  # pin after the first good deploy
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy"]
+    env_file: .env
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloydata:/var/lib/alloy
+    restart: unless-stopped
+    networks: [app]
+    profiles: [observability]
+    logging: *logging
+
+networks:
+  # No route to the internet and no published ports: only the app containers can reach Postgres.
+  db: { internal: true }
+  app: {}
+
+volumes:
+  pgdata: {}
+  alloydata: {}

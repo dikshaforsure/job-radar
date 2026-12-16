@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+.tooling
+.data
+.git
+.github
+.claude
+.impeccable
+**/.env
+**/.env.*
+**/backup.env
+**/reports
+**/*.log
+docs
