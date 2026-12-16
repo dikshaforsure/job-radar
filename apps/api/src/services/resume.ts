@@ -1,7 +1,6 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import { extractCgpa, findSkillsInText, normalizeSkill, type Profile } from "@jobradar/shared";
-import { aiAvailable } from "../config.js";
-import { AiUnavailableError, runAiTask } from "../ai/runAiTask.js";
+import { AiUnavailableError, aiAvailableFor, runAiTask } from "../ai/runAiTask.js";
 import { extractResumeTask, type ResumeExtraction } from "../ai/tasks.js";
 import { HttpError } from "../lib/http.js";
 
@@ -75,7 +74,7 @@ export function draftToProfile(d: ResumeExtraction, existing?: Profile | null): 
 
 export async function extractResume(text: string, userId: string): Promise<{ draft: ResumeExtraction; source: "ai" | "rules"; note?: string }> {
   if (text.length < 80) throw new HttpError(422, "Very little text was found. Is this a scanned image? Fill your profile in by hand.", "no_text");
-  if (aiAvailable()) {
+  if (await aiAvailableFor(userId)) {
     try {
       return { draft: await runAiTask(extractResumeTask, { RESUME: text }, { userId, cache: false }), source: "ai" };
     } catch (e) {

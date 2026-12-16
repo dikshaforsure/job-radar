@@ -28,7 +28,11 @@ export function parse<T>(schema: ZodType<T>, value: unknown): T {
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message });
   if (err instanceof ZodError) return res.status(400).json({ error: "invalid_input", message: err.message });
-  const e = err as { status?: number; type?: string; message?: string };
+  const e = err as { status?: number; type?: string; message?: string; code?: string; name?: string };
+  if (e?.name === "MulterError") {
+    const tooBig = e.code === "LIMIT_FILE_SIZE";
+    return res.status(tooBig ? 413 : 400).json({ error: tooBig ? "too_large" : "invalid_upload", message: tooBig ? "That file is too large." : "Upload one file in the expected field." });
+  }
   if (e?.type === "entity.too.large" || e?.status === 413) return res.status(413).json({ error: "too_large", message: "Request is too large." });
   req.log?.error({ err }, "unhandled error");
   return res.status(500).json({ error: "internal", message: "Something went wrong on our side." });

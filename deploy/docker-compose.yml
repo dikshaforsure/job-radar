@@ -8,6 +8,7 @@ x-app: &app
   env_file: .env
   environment:
     NODE_ENV: production
+    CLIENT_IP_HEADER: cf-connecting-ip
     DATABASE_URL: postgres://jobradar:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/jobradar
   restart: unless-stopped
   depends_on:

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, BookmarkCheck, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -6,7 +6,7 @@ import { Postmark } from "../components/Postmark";
 import { Button, CHECK_STYLE, Empty, Input, Notice, PageTitle, Select, Skeleton, Tag, cx, linkButton, type CheckState } from "../components/ui";
 import { api } from "../lib/api";
 import { levelLabel, payLabel, placeLabel } from "../lib/format";
-import type { FeedItem, FeedResponse } from "../lib/types";
+import type { Drive, FeedItem, FeedResponse } from "../lib/types";
 
 type Strip = { batch: CheckState; education: CheckState; skills: CheckState; skillsMatched: number; skillsTotal: number };
 type Item = FeedItem & { strip: Strip };
@@ -129,6 +129,35 @@ function JobRow({ job, onSave, onDismiss }: { job: Item; onSave: (saved: boolean
   );
 }
 
+/** Mass fresher programs with a registration window. Only shown while registration is open or upcoming. */
+function DrivesStrip() {
+  const q = useQuery({ queryKey: ["drives"], queryFn: () => api<{ items: Drive[] }>("/drives"), staleTime: 10 * 60_000 });
+  const items = (q.data?.items ?? []).filter((d) => d.eligible !== false).slice(0, 3);
+  if (!items.length) return null;
+  const daysLeft = (d: string) => Math.ceil((new Date(`${d}T23:59:59+05:30`).getTime() - Date.now()) / 864e5);
+  return (
+    <section aria-labelledby="drives-h" className="mb-4 rounded-[var(--radius-card)] border border-inland-200 bg-inland-0 px-4 py-3">
+      <h2 id="drives-h" className="text-[15px] font-bold text-ink">
+        Fresher drives open now
+      </h2>
+      <ul className="mt-1.5 space-y-1.5">
+        {items.map((d) => {
+          const left = d.registrationCloses ? daysLeft(d.registrationCloses) : null;
+          return (
+            <li key={d.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <a href={d.officialUrl} target="_blank" rel="noopener noreferrer" className="font-semibold">
+                {d.companyName}: {d.title}
+              </a>
+              {left != null && <span className={cx("tnum", left <= 3 ? "font-semibold text-fail" : "text-inland-600")}>{left <= 0 ? "closes today" : `closes in ${left} day${left === 1 ? "" : "s"}`}</span>}
+              {d.eligible === true && <Tag tone="pass">Your batch</Tag>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function FeedPage() {
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
@@ -192,6 +221,7 @@ export function FeedPage() {
   return (
     <>
       <PageTitle sub="India roles for freshers from official company boards, ranked for your profile.">Your jobs</PageTitle>
+      <DrivesStrip />
 
       <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-inland-200 bg-inland-50/95 px-4 pb-3 pt-1 backdrop-blur-sm">
         <div role="tablist" aria-label="Match buckets" className="flex gap-1 overflow-x-auto">

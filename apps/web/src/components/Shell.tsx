@@ -1,20 +1,23 @@
-import { Columns3, LayoutList, Link as LinkIcon, LogOut, Radar, User } from "lucide-react";
+import { Columns3, LayoutList, Link as LinkIcon, LogOut, Radar, Send, User } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { signOut, useSession } from "../lib/auth";
+import { CACHE_KEY, useLiveUpdates, useOnline } from "../lib/live";
 import { cx } from "./ui";
 
 const NAV = [
   { to: "/", label: "Jobs", icon: LayoutList, end: true },
   { to: "/add", label: "Add link", icon: LinkIcon, end: false },
+  { to: "/queue", label: "Queue", icon: Send, end: false },
   { to: "/board", label: "Board", icon: Columns3, end: false },
   { to: "/profile", label: "Profile", icon: User, end: false },
 ];
 
-export function Wordmark({ light = true }: { light?: boolean }) {
+export function Wordmark({ light = true, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-2 text-[19px] font-bold tracking-tight", light ? "text-white" : "text-post-600")}>
       <Radar className="size-6" strokeWidth={2.2} aria-hidden />
-      Job Radar
+      <span className={compact ? "max-sm:sr-only" : undefined}>Job Radar</span>
     </span>
   );
 }
@@ -22,6 +25,9 @@ export function Wordmark({ light = true }: { light?: boolean }) {
 export function Shell() {
   const { data } = useSession();
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const online = useOnline();
+  useLiveUpdates(Boolean(data));
   const initial = (data?.user.name || data?.user.email || "?").trim().charAt(0).toUpperCase();
 
   return (
@@ -61,6 +67,9 @@ export function Shell() {
               type="button"
               onClick={async () => {
                 await signOut();
+                // Nothing of this user's stays on a shared computer.
+                qc.clear();
+                localStorage.removeItem(CACHE_KEY);
                 navigate("/sign-in");
               }}
               className="grid size-9 place-items-center rounded text-white/85 hover:bg-white/10 hover:text-white"
@@ -73,12 +82,17 @@ export function Shell() {
         </div>
       </header>
 
+      {!online && (
+        <p role="status" className="bg-info-50 px-4 py-2 text-center text-sm text-info">
+          You're offline. Showing your jobs and board as they were last loaded; changes need a connection.
+        </p>
+      )}
       <main id="main" className="mx-auto max-w-6xl px-4 py-5 md:py-7">
         <Outlet />
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-post-800 bg-post-600 pb-[env(safe-area-inset-bottom)] md:hidden">
-        <ul className="grid h-16 grid-cols-4">
+        <ul className="grid h-16 grid-cols-5">
           {NAV.map((n) => (
             <li key={n.to}>
               <NavLink

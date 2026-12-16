@@ -3,7 +3,7 @@ import { Bookmark, BookmarkCheck, ChevronLeft, ExternalLink, Sparkles } from "lu
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Postmark } from "../components/Postmark";
-import { Button, CheckIcon, Empty, Notice, Panel, Skeleton, Tag, cx, linkButton } from "../components/ui";
+import { Button, CheckIcon, Empty, Notice, Panel, Skeleton, Tag, Textarea, cx, linkButton } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, levelLabel, payLabel, placeLabel } from "../lib/format";
 import type { FitCheckResponse, JobDetailResponse } from "../lib/types";
@@ -108,6 +108,50 @@ function FitCheck({ jobId }: { jobId: string }) {
   );
 }
 
+/** Ask someone from your college who works at this company. Only shown when someone takes requests. */
+function ReferralAsk({ jobId, company, title }: { jobId: string; company: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const avail = useQuery({ queryKey: ["referral-available", jobId], queryFn: () => api<{ count: number; reason: string | null }>(`/referrals/available/${jobId}`) });
+  const [note, setNote] = useState(`Hi, I'm applying for the ${title} role at ${company}. I'd be grateful if you could refer me. My resume and the job link are below. Thank you for considering it.`);
+  const send = useMutation({ mutationFn: () => api("/referrals/requests", { method: "POST", json: { jobId, note } }) });
+  if (!avail.data?.count) return null;
+  return (
+    <Panel className="p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 text-[15px]">
+          <span className="font-semibold">{avail.data.count === 1 ? "Someone" : `${avail.data.count} people`} from your college</span> at {company} take referral requests.
+        </p>
+        {!open && !send.isSuccess && (
+          <Button size="sm" onClick={() => setOpen(true)}>
+            Ask for a referral
+          </Button>
+        )}
+      </div>
+      {send.isSuccess ? (
+        <div className="mt-3">
+          <Notice tone="pass">Request sent. You'll see the answer on the Referrals page.</Notice>
+        </div>
+      ) : (
+        open && (
+          <div className="mt-3 space-y-2">
+            <Textarea aria-label="Message to the referrer" rows={4} maxLength={600} value={note} onChange={(e) => setNote(e.target.value)} />
+            <p className="text-[13px] text-inland-600">They'll see your name, email, batch, degree and this message. One request per company per month.</p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="primary" onClick={() => send.mutate()} loading={send.isPending} disabled={note.trim().length < 20}>
+                Send request
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+            {send.isError && <Notice tone="fail">{send.error.message}</Notice>}
+          </div>
+        )
+      )}
+    </Panel>
+  );
+}
+
 export function JobPage() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
@@ -128,6 +172,14 @@ export function JobPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["job", id] });
       qc.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+
+  const prepare = useMutation({
+    mutationFn: () => api<{ id: string }>("/queue", { method: "POST", json: { jobId: id } }),
+    onSuccess: (item) => {
+      qc.invalidateQueries({ queryKey: ["queue"] });
+      navigate(`/queue/${item.id}`);
     },
   });
 
@@ -186,8 +238,13 @@ export function JobPage() {
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
+          {!closed && !application && (
+            <Button variant="primary" onClick={() => prepare.mutate()} loading={prepare.isPending} title="A resume tailored to this job, drafted answers and a checklist">
+              Prepare application
+            </Button>
+          )}
           {!closed && (
-            <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className={linkButton("primary")}>
+            <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className={linkButton(application ? "primary" : "secondary")}>
               Apply on {job.companyName}'s site <ExternalLink className="size-4" aria-hidden />
             </a>
           )}
@@ -205,6 +262,11 @@ export function JobPage() {
             {saved ? "Saved" : "Save"}
           </Button>
         </div>
+        {prepare.isError && (
+          <div className="mt-2">
+            <Notice tone="fail">{prepare.error.message}</Notice>
+          </div>
+        )}
         {track.isError && (
           <div className="mt-2">
             <Notice tone="fail">{track.error.message}</Notice>
@@ -275,6 +337,28 @@ export function JobPage() {
         </Panel>
 
         {score && !closed && <FitCheck jobId={job.id} />}
+
+        {!closed && <ReferralAsk jobId={job.id} company={job.companyName} title={job.title} />}
+
+        {q.data.prep.length > 0 && (
+          <Panel className="p-4">
+            <h2 className="text-[17px] font-bold">Interview prep from this JD</h2>
+            <p className="mb-3 text-[13px] text-inland-600">Only topics the posting states. Each says which part of the JD it comes from.</p>
+            <ul className="space-y-3">
+              {q.data.prep.map((p) => (
+                <li key={p.topic}>
+                  <p className="font-semibold text-ink">{p.topic}</p>
+                  <p className="text-sm text-inland-600">{p.why}</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[15px] text-inland-700">
+                    {p.practice.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
 
         <Panel className="p-4">
           <div className="flex items-center justify-between gap-2">

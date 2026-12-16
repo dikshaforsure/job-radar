@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/node";
+import { ensureListener, stopLive } from "./services/live.js";
 import { env } from "./config.js";
 
 if (env.SENTRY_DSN) Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV, tracesSampleRate: 0.1 });
@@ -11,8 +12,12 @@ const server = createApp().listen(env.PORT, () => logger.info(`API listening on 
 
 const shutdown = (signal: string) => {
   logger.info({ signal }, "shutting down");
+  void stopLive(); // open SSE streams would otherwise keep server.close() waiting
   server.close(() => pool.end().finally(() => process.exit(0)));
   setTimeout(() => process.exit(1), 10_000).unref();
 };
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+
+// Start LISTEN at boot: the feed cache relies on it even when no one has a live tab open.
+void ensureListener();

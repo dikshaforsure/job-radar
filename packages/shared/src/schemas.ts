@@ -52,6 +52,16 @@ export const Preferences = z.object({
 });
 export type Preferences = z.infer<typeof Preferences>;
 
+/** Contact details the user chooses to put on their resume and in autofill. Never sent to AI. */
+export const Contact = z.object({
+  email: z.string().trim().email().max(200).nullable().default(null),
+  phone: z.string().trim().max(30).nullable().default(null),
+  linkedinUrl: z.string().trim().url().max(300).nullable().default(null),
+  portfolioUrl: z.string().trim().url().max(300).nullable().default(null),
+  city: z.string().trim().max(60).nullable().default(null),
+});
+export type Contact = z.infer<typeof Contact>;
+
 export const Profile = z.object({
   fullName: z.string().trim().max(120).nullable(),
   education: Education,
@@ -60,6 +70,7 @@ export const Profile = z.object({
   experienceMonths: z.number().int().min(0).max(600).default(0),
   githubUsername: z.string().trim().max(60).nullable().default(null),
   preferences: Preferences,
+  contact: Contact.optional(),
 });
 export type Profile = z.infer<typeof Profile>;
 

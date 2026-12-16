@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
-import { fetchBoard, type BoardRef, type NormalizedPosting } from "@jobradar/ats";
-import { extractJobRules, isEntryLevel, isIndiaEligible, isTechRole, mergeStructured, prettyCompanyName, type JobStructured } from "@jobradar/shared";
+import { fetchBoard, parseJsonLdJobs, type BoardRef, type FetchResult, type NormalizedPosting } from "@jobradar/ats";
+import { checkScam, extractJobRules, isEntryLevel, isIndiaEligible, isTechRole, mergeStructured, prettyCompanyName, type JobStructured } from "@jobradar/shared";
 import { env } from "../config.js";
 import { db } from "../db/client.js";
 import { companies, jobs } from "../db/schema.js";
 import { AiUnavailableError, runAiTask } from "../ai/runAiTask.js";
 import { extractJdTask } from "../ai/tasks.js";
 import { logger } from "../lib/logger.js";
+import { safeFetchText } from "../lib/safeFetch.js";
 
 export const rawHash = (p: NormalizedPosting) =>
   createHash("sha256").update(`${p.title}\n${p.locationText}\n${p.descriptionText}`).digest("hex").slice(0, 32);
@@ -27,14 +28,22 @@ function derived(p: NormalizedPosting, s: JobStructured) {
  * Insert new postings, refresh changed ones (rules re-run, AI re-queued) and touch unchanged ones.
  * Returns ids whose text changed and that are worth AI extraction (India + tech + entry-level).
  */
-export async function upsertPostings(postings: NormalizedPosting[], opts: { companyId: number | null; companyName: string; boardToken: string | null; addedBy?: string | null }): Promise<{ changed: string[]; ids: string[] }> {
+export async function upsertPostings(
+  postings: NormalizedPosting[],
+  opts: { companyId: number | null; companyName: string; boardToken: string | null; addedBy?: string | null; trust?: "official" | "partner" | "community" },
+): Promise<{ changed: string[]; ids: string[] }> {
   if (!postings.length) return { changed: [], ids: [] };
   const now = new Date();
   const rows = postings.map((p) => {
     const structured = extractJobRules({ title: p.title, locationText: p.locationText, descriptionText: p.descriptionText });
     if (p.deadline && !structured.deadline) structured.deadline = p.deadline;
+    // Feeds from known ATS hosts are the company's own; career pages and partners get the scam check.
+    const scam = p.source === "jsonld" || p.source === "adzuna" ? checkScam({ text: `${p.title}\n${p.descriptionText}`, url: p.applyUrl, companyName: p.companyName ?? opts.companyName }) : null;
     return {
       dedupeKey: dedupeKeyFor(p, opts.boardToken),
+      trust: opts.trust ?? (p.source === "adzuna" ? ("partner" as const) : ("official" as const)),
+      scam,
+      hidden: scam?.level === "block",
       source: p.source,
       companyId: opts.companyId,
       companyName: prettyCompanyName(opts.companyId ? opts.companyName : p.companyName || opts.companyName),
@@ -82,6 +91,9 @@ export async function upsertPostings(postings: NormalizedPosting[], opts: { comp
           rawHash: sql`excluded.raw_hash`,
           deadline: sql`excluded.deadline`,
           applyUrl: sql`excluded.apply_url`,
+          scam: sql`excluded.scam`,
+          // An admin's decision to hide a job sticks; a block-level scam result always hides it.
+          hidden: sql`${jobs.hidden} or excluded.hidden`,
         },
       })
       .returning({ id: jobs.id, structuredHash: jobs.structuredHash, rawHash: jobs.rawHash, isIndia: jobs.isIndia, isTech: jobs.isTech, isEntry: jobs.isEntry });
@@ -97,8 +109,7 @@ export async function upsertPostings(postings: NormalizedPosting[], opts: { comp
 export async function ingestCompany(companyId: number): Promise<{ status: string; total: number; toExtract: string[] }> {
   const [c] = await db.select().from(companies).where(eq(companies.id, companyId)).limit(1);
   if (!c || !c.active) return { status: "skipped", total: 0, toExtract: [] };
-  const ref: BoardRef = { ats: c.ats, token: c.token };
-  const res = await fetchBoard(ref, { etag: c.etag });
+  const res = c.ats === "jsonld" ? await fetchCareerPage(c.token) : await fetchBoard({ ats: c.ats, token: c.token }, { etag: c.etag });
   const now = new Date();
   const jitterMin = Math.floor(Math.random() * 10);
 
@@ -138,10 +149,22 @@ export async function ingestCompany(companyId: number): Promise<{ status: string
       failureCount: 0,
       lastError: null,
       lastFetchedAt: now,
-      nextFetchAt: new Date(now.getTime() + (env.POLL_HOURS * 60 + jitterMin) * 60_000),
+      nextFetchAt: new Date(now.getTime() + (Math.max(env.POLL_HOURS * 60, c.pollMinutes) + jitterMin) * 60_000),
     })
     .where(eq(companies.id, c.id));
   return { status: res.status, total, toExtract };
+}
+
+/** Career pages that publish schema.org JobPosting data are read through the SSRF-safe fetcher. */
+export async function fetchCareerPage(url: string): Promise<FetchResult> {
+  try {
+    const page = await safeFetchText(url);
+    if (page.status === 404 || page.status === 410) return { status: "not_found", postings: [], etag: null };
+    if (page.status >= 400) return { status: "error", postings: [], etag: null, error: `HTTP ${page.status}` };
+    return { status: "ok", postings: parseJsonLdJobs(page.body, page.finalUrl).slice(0, 200), etag: null };
+  } catch (e) {
+    return { status: "error", postings: [], etag: null, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Run AI extraction for one job and merge it with the rules result. Safe to call repeatedly. */
@@ -172,10 +195,20 @@ export async function aiExtractJob(jobId: string): Promise<"done" | "skipped" | 
   }
 }
 
-export async function addCompany(ref: BoardRef, name: string, addedBy: string | null) {
+export async function addCompany(ref: BoardRef | { ats: "jsonld"; token: string }, name: string, addedBy: string | null, extra: { careersUrl?: string | null; platform?: string | null } = {}) {
   const [row] = await db
     .insert(companies)
-    .values({ ats: ref.ats, token: ref.token, name: prettyCompanyName(name), addedBy, nextFetchAt: new Date() })
+    .values({
+      ats: ref.ats,
+      token: ref.token,
+      name: prettyCompanyName(name),
+      addedBy,
+      nextFetchAt: new Date(),
+      careersUrl: extra.careersUrl ?? null,
+      platform: extra.platform ?? null,
+      // Career pages are full HTML fetches; every 6 hours is polite and fresh enough.
+      pollMinutes: ref.ats === "jsonld" ? 360 : 60,
+    })
     .onConflictDoUpdate({ target: [companies.ats, companies.token], set: { active: true } })
     .returning();
   return row!;

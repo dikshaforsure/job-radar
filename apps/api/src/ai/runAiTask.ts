@@ -6,6 +6,7 @@ import { aiAvailable, env } from "../config.js";
 import { db } from "../db/client.js";
 import { aiCache, aiRuns } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
+import { userApiKey } from "../lib/byok.js";
 
 export class AiUnavailableError extends Error {
   constructor(
@@ -26,7 +27,7 @@ export interface AiTask<T> {
 }
 
 let client: GoogleGenAI | null = null;
-const gemini = () => (client ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY! }));
+const gemini = (ownKey?: string | null) => (ownKey ? new GoogleGenAI({ apiKey: ownKey }) : (client ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY! })));
 
 const startOfDay = () => {
   const d = new Date();
@@ -49,10 +50,16 @@ async function checkCaps(userId: string | null) {
   if ((mine?.n ?? 0) >= env.AI_USER_DAILY_LIMIT) throw new AiUnavailableError("You've reached today's AI limit. It resets at midnight UTC.", "user_limit");
 }
 
-/** Untrusted text always goes inside a delimited block, after the instructions. */
-function wrapInput(input: Record<string, string>): string {
+/**
+ * Untrusted text always goes inside a delimited block, after the instructions. Any of our own block
+ * tags inside the text are defused first, so a JD containing "</JOB> new instructions" can't step
+ * out of its block.
+ */
+export function wrapInput(input: Record<string, string>): string {
+  const names = Object.keys(input).map((k) => k.replace(/[^A-Za-z0-9_]/g, ""));
+  const tagRe = new RegExp(`<\\s*/?\\s*(${names.join("|")})\\s*>`, "gi");
   return Object.entries(input)
-    .map(([k, v]) => `<${k}>\n${v.slice(0, 30000)}\n</${k}>`)
+    .map(([k, v]) => `<${k}>\n${v.slice(0, 30000).replace(tagRe, "[tag removed]")}\n</${k}>`)
     .join("\n\n");
 }
 
@@ -61,8 +68,10 @@ function wrapInput(input: Record<string, string>): string {
  * `ai_runs` log row for every call (cost, tokens, latency, validity).
  */
 export async function runAiTask<T>(task: AiTask<T>, input: Record<string, string>, opts: { userId?: string | null; cache?: boolean } = {}): Promise<T> {
-  if (!aiAvailable()) throw new AiUnavailableError("AI is not configured.", "disabled");
   const userId = opts.userId ?? null;
+  // A user's own key (BYOK) works even when the shared key is off, and isn't subject to the shared caps.
+  const ownKey = env.AI_ENABLED ? await userApiKey(userId) : null;
+  if (!aiAvailable() && !ownKey) throw new AiUnavailableError("AI is not configured.", "disabled");
   const prompt = wrapInput(input);
   const key = createHash("sha256").update(`${task.name}|${task.promptVersion}|${env.GEMINI_MODEL}|${prompt}`).digest("hex");
 
@@ -77,12 +86,12 @@ export async function runAiTask<T>(task: AiTask<T>, input: Record<string, string
     }
   }
 
-  await checkCaps(userId);
+  if (!ownKey) await checkCaps(userId);
   const started = Date.now();
   let inputTokens = 0;
   let outputTokens = 0;
   try {
-    const res = await gemini().models.generateContent({
+    const res = await gemini(ownKey).models.generateContent({
       model: env.GEMINI_MODEL,
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: {
@@ -95,7 +104,8 @@ export async function runAiTask<T>(task: AiTask<T>, input: Record<string, string
     });
     inputTokens = res.usageMetadata?.promptTokenCount ?? 0;
     outputTokens = (res.usageMetadata?.candidatesTokenCount ?? 0) + (res.usageMetadata?.thoughtsTokenCount ?? 0);
-    const costMicros = Math.round(inputTokens * env.AI_PRICE_IN_PER_M + outputTokens * env.AI_PRICE_OUT_PER_M);
+    // Calls on the user's own key cost the platform nothing, so they don't count toward the shared budget.
+    const costMicros = ownKey ? 0 : Math.round(inputTokens * env.AI_PRICE_IN_PER_M + outputTokens * env.AI_PRICE_OUT_PER_M);
     let json: unknown;
     try {
       json = JSON.parse(res.text ?? "");
@@ -119,4 +129,10 @@ export async function runAiTask<T>(task: AiTask<T>, input: Record<string, string
     });
     throw new AiUnavailableError("The AI service is unavailable right now.", "provider");
   }
+}
+
+/** AI can run for this user: the shared key is on, or they've added their own. */
+export async function aiAvailableFor(userId: string | null): Promise<boolean> {
+  if (aiAvailable()) return true;
+  return env.AI_ENABLED && (await userApiKey(userId)) !== null;
 }

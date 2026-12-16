@@ -8,6 +8,34 @@
       "when": 1797436590339,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797447046189,
+      "tag": "0001_phase1",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797462856069,
+      "tag": "0002_phase2",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797463039936,
+      "tag": "0003_live_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797464741054,
+      "tag": "0004_interactions_notify",
+      "breakpoints": true
     }
   ]
 }

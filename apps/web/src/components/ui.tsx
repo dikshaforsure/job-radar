@@ -1,5 +1,5 @@
 import { CircleCheck, CircleQuestionMark, CircleX, Info, LoaderCircle, Minus } from "lucide-react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 export { cx };
@@ -47,9 +47,9 @@ export const linkButton = (variant: Variant = "secondary", size: "sm" | "md" = "
 /** Full width unless the caller sets its own width. */
 const width = (className?: string) => (className && /(^|\s)(sm:|md:)?w-/.test(className) ? "" : "w-full");
 const control =
-  "rounded-[var(--radius-card)] border border-inland-300 bg-inland-0 px-3 text-[15px] text-ink placeholder:text-inland-400 hover:border-inland-400 focus:border-postmark focus:outline-none focus:ring-2 focus:ring-postmark/20 disabled:bg-inland-50 aria-invalid:border-fail";
+  "rounded-[var(--radius-card)] border border-inland-300 bg-inland-0 px-3 text-[15px] text-ink placeholder:text-inland-500 hover:border-inland-400 focus:border-postmark focus:outline-none focus:ring-2 focus:ring-postmark/20 disabled:bg-inland-50 aria-invalid:border-fail";
 
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cx(control, width(props.className), "h-10", props.className)} />;
 }
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {

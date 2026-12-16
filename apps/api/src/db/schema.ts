@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -11,7 +12,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { JobStructured, Profile } from "@jobradar/shared";
+import type { JobStructured, Profile, ScamResult } from "@jobradar/shared";
+import type { ResumeDoc } from "@jobradar/style";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -75,8 +77,12 @@ export const companies = pgTable(
   {
     id: serial("id").primaryKey(),
     name: text("name").notNull(),
-    ats: text("ats").$type<"greenhouse" | "lever" | "ashby">().notNull(),
+    ats: text("ats").$type<"greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "jsonld">().notNull(),
+    /** Board token, or the careers page URL for `jsonld`. */
     token: text("token").notNull(),
+    careersUrl: text("careers_url"),
+    /** Career platform label detected on import (darwinbox, keka, workday…), for the report. */
+    platform: text("platform"),
     etag: text("etag"),
     active: boolean("active").notNull().default(true),
     pollMinutes: integer("poll_minutes").notNull().default(60),
@@ -120,6 +126,9 @@ export const jobs = pgTable(
     lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
     closedAt: ts("closed_at"),
     addedBy: text("added_by"),
+    trust: text("trust").$type<"official" | "partner" | "community">().notNull().default("official"),
+    scam: jsonb("scam").$type<ScamResult>(),
+    hidden: boolean("hidden").notNull().default(false),
   },
   (t) => [
     uniqueIndex("jobs_dedupe").on(t.dedupeKey),
@@ -154,11 +163,15 @@ export const applications = pgTable(
     notes: text("notes").notNull().default(""),
     appliedAt: ts("applied_at"),
     lastSignalAt: ts("last_signal_at"),
+    /** Token for the tracked resume link /r/:token. */
+    linkToken: text("link_token").notNull().default(sql`replace(gen_random_uuid()::text, '-', '')`),
+    resumeVersionId: uuid("resume_version_id"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("applications_user_job").on(t.userId, t.jobId).where(sql`${t.jobId} is not null`),
+    uniqueIndex("applications_link_token").on(t.linkToken),
     index("applications_user").on(t.userId),
   ],
 );
@@ -203,3 +216,230 @@ export const aiCache = pgTable("ai_cache", {
   result: jsonb("result").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+// ---------- Phase 1 ----------
+export const careerImports = pgTable("career_imports", {
+  id: serial("id").primaryKey(),
+  createdBy: text("created_by"),
+  fileName: text("file_name").notNull(),
+  total: integer("total").notNull().default(0),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export type ImportRowStatus = "pending" | "working" | "tracked" | "jsonld" | "unsupported" | "no_jobs" | "failed" | "duplicate" | "invalid";
+
+export const careerImportRows = pgTable(
+  "career_import_rows",
+  {
+    id: serial("id").primaryKey(),
+    importId: integer("import_id").notNull().references(() => careerImports.id, { onDelete: "cascade" }),
+    rowNumber: integer("row_number").notNull(),
+    companyName: text("company_name"),
+    url: text("url").notNull(),
+    status: text("status").$type<ImportRowStatus>().notNull().default("pending"),
+    platform: text("platform"),
+    companyId: integer("company_id").references(() => companies.id, { onDelete: "set null" }),
+    jobsFound: integer("jobs_found").notNull().default(0),
+    message: text("message"),
+    attempts: integer("attempts").notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("career_import_rows_import").on(t.importId), index("career_import_rows_pending").on(t.status).where(sql`${t.status} = 'pending'`)],
+);
+
+export const drives = pgTable("drives", {
+  id: serial("id").primaryKey(),
+  companyName: text("company_name").notNull(),
+  title: text("title").notNull(),
+  officialUrl: text("official_url").notNull(),
+  batches: integer("batches").array().notNull().default(sql`'{}'::int[]`),
+  eligibility: text("eligibility").notNull().default(""),
+  registrationOpens: date("registration_opens"),
+  registrationCloses: date("registration_closes"),
+  examDate: date("exam_date"),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const telegramSources = pgTable("telegram_sources", {
+  id: serial("id").primaryKey(),
+  chatId: text("chat_id").notNull().unique(),
+  title: text("title").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  addedBy: text("added_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const connections = pgTable("connections", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  inboxToken: text("inbox_token").notNull().unique(),
+  telegramChatId: text("telegram_chat_id").unique(),
+  telegramLinkCode: text("telegram_link_code").unique(),
+  telegramLinkExpiresAt: ts("telegram_link_expires_at"),
+  extensionTokenHash: text("extension_token_hash").unique(),
+  extensionTokenCreatedAt: ts("extension_token_created_at"),
+  /** SHA-256 of the private calendar feed token (/cal/<token>.ics). */
+  calendarTokenHash: text("calendar_token_hash").unique(),
+});
+
+export const answerBank = pgTable(
+  "answer_bank",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    question: text("question").notNull(),
+    answer: text("answer").notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("answer_bank_user_key").on(t.userId, t.key)],
+);
+
+export const resumeVersions = pgTable(
+  "resume_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    doc: jsonb("doc").$type<ResumeDoc>().notNull(),
+    source: text("source").$type<"base" | "tailored" | "ai" | "edited">().notNull(),
+    lint: jsonb("lint").$type<{ ok: boolean; issues: number }>(),
+    approvedAt: ts("approved_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("resume_versions_user").on(t.userId)],
+);
+
+export interface QueueAnswer {
+  key: string;
+  question: string;
+  answer: string;
+  source: "bank" | "profile" | "draft" | "empty" | "edited";
+}
+export interface QueueChecklist {
+  resume: boolean;
+  answers: boolean;
+  opened: boolean;
+  submitted: boolean;
+}
+
+export const applyQueue = pgTable(
+  "apply_queue",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    resumeVersionId: uuid("resume_version_id").references(() => resumeVersions.id, { onDelete: "set null" }),
+    answers: jsonb("answers").$type<QueueAnswer[]>().notNull().default([]),
+    checklist: jsonb("checklist").$type<QueueChecklist>().notNull().default({ resume: false, answers: false, opened: false, submitted: false }),
+    status: text("status").$type<"preparing" | "ready" | "applied" | "dropped">().notNull().default("preparing"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("apply_queue_user_job").on(t.userId, t.jobId)],
+);
+
+export const resumeViews = pgTable(
+  "resume_views",
+  {
+    id: serial("id").primaryKey(),
+    applicationId: uuid("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+    viewedAt: ts("viewed_at").notNull().defaultNow(),
+    ipHash: text("ip_hash").notNull(),
+    uaFamily: text("ua_family").notNull(),
+  },
+  (t) => [index("resume_views_app").on(t.applicationId, t.viewedAt)],
+);
+
+export const inboundEmails = pgTable(
+  "inbound_emails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    applicationId: uuid("application_id").references(() => applications.id, { onDelete: "set null" }),
+    messageId: text("message_id"),
+    fromAddr: text("from_addr").notNull(),
+    subject: text("subject").notNull(),
+    receivedAt: ts("received_at").notNull().defaultNow(),
+    kind: text("kind").notNull(),
+    confidence: integer("confidence").notNull().default(0),
+    evidence: text("evidence").notNull().default(""),
+    movedTo: text("moved_to"),
+    body: text("body"),
+  },
+  (t) => [index("inbound_emails_user").on(t.userId, t.receivedAt), uniqueIndex("inbound_emails_msg").on(t.userId, t.messageId)],
+);
+
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    applicationId: uuid("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"follow_up_5" | "follow_up_10">().notNull(),
+    dueAt: ts("due_at").notNull(),
+    sentAt: ts("sent_at"),
+    dismissedAt: ts("dismissed_at"),
+  },
+  (t) => [uniqueIndex("reminders_once").on(t.applicationId, t.kind), index("reminders_due").on(t.dueAt).where(sql`${t.sentAt} is null and ${t.dismissedAt} is null`)],
+);
+
+// ---------- Phase 2 ----------
+
+/** Employer Responsiveness Index, recomputed nightly from inbox-confirmed outcomes. */
+export const companyStats = pgTable("company_stats", {
+  slug: text("slug").primaryKey(),
+  name: text("name").notNull(),
+  applications: integer("applications").notNull(),
+  users: integer("users").notNull(),
+  replied: integer("replied").notNull(),
+  /** Percentages 0 to 100; null when nothing is old enough to judge. */
+  replyRate: integer("reply_rate"),
+  ghostRate: integer("ghost_rate"),
+  /** Tenths of a day. */
+  medianReplyDays10: integer("median_reply_days10"),
+  publishable: boolean("publishable").notNull().default(false),
+  openJobs: integer("open_jobs").notNull().default(0),
+  computedAt: ts("computed_at").notNull().defaultNow(),
+});
+
+/** Bring-your-own AI key: the key is encrypted with a per-user data key, which is wrapped by BYOK_MASTER_KEY. */
+export const byokKeys = pgTable("byok_keys", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  provider: text("provider").$type<"gemini">().notNull().default("gemini"),
+  /** base64 iv.tag.ciphertext of the API key under the data key. */
+  secret: text("secret").notNull(),
+  /** base64 iv.tag.ciphertext of the data key under the master key. */
+  wrappedKey: text("wrapped_key").notNull(),
+  last4: text("last4").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  lastUsedAt: ts("last_used_at"),
+});
+
+/** Opt-in: "I work at X and take referral requests from batchmates." */
+export const referralProfiles = pgTable("referral_profiles", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  companyName: text("company_name").notNull(),
+  companySlug: text("company_slug").notNull(),
+  role: text("role").notNull().default(""),
+  open: boolean("open").notNull().default(true),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [index("referral_profiles_company").on(t.companySlug)]);
+
+export const referralRequests = pgTable(
+  "referral_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fromUserId: text("from_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    jobUrl: text("job_url").notNull(),
+    jobTitle: text("job_title").notNull(),
+    companySlug: text("company_slug").notNull(),
+    note: text("note").notNull(),
+    status: text("status").$type<"pending" | "referred" | "declined" | "reported">().notNull().default("pending"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    answeredAt: ts("answered_at"),
+  },
+  (t) => [index("referral_requests_to").on(t.toUserId, t.status), index("referral_requests_from").on(t.fromUserId, t.createdAt)],
+);

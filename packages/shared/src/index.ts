@@ -6,3 +6,8 @@ export * from "./eligibility.js";
 export * from "./scoring.js";
 export * from "./status.js";
 export * from "./classify.js";
+export * from "./scam.js";
+export * from "./learning.js";
+export * from "./email.js";
+export * from "./market.js";
+export * from "./prep.js";

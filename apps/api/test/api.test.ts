@@ -95,7 +95,8 @@ describe("API", () => {
 
     const feed = await asha.get("/api/jobs/feed");
     expect(feed.status).toBe(200);
-    const [first, second] = feed.body.items;
+    // Other test files share this database, so look only at this file's two jobs.
+    const [first, second] = feed.body.items.filter((i: { id: string }) => i.id === jobId || i.id === otherBatchJobId);
     expect(first.id).toBe(jobId);
     expect(first.eligibility).toBe("eligible");
     expect(first.bucket).toBe("strong");

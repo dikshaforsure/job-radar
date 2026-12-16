@@ -38,4 +38,87 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm coverage
       - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jobradar_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/jobradar_test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/jobradar_test
+      BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - run: rm -f .npmrc
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # Web journey: real API + Vite against the CI database.
+      - run: pnpm e2e
+      # Extension: autofill on saved ATS form pages (extensions need a display).
+      - run: xvfb-run -a pnpm e2e:extension
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: .tooling/tmp/pw-*
+          retention-days: 7
+
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jobradar_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/jobradar_test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/jobradar_test
+      BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+      API_RATE_LIMIT: "100000000"
+      AI_ENABLED: "false"
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@v4
+      - run: rm -f .npmrc
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Same seed as the E2E run (migrate + one company); then start the API in the background.
+      - run: cd apps/api && node --import tsx ../../e2e/seed.ts
+      - name: Start the API
+        run: |
+          cd apps/api && nohup node --import tsx src/server.ts > ../../api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:4000/api/health && exit 0; sleep 1; done; exit 1
+      - uses: grafana/setup-k6-action@v1
+      - uses: grafana/run-k6-action@v1
+        with:
+          path: load/k6/api.js
+      - if: failure()
+        run: tail -100 api.log

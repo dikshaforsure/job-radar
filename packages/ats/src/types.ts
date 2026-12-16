@@ -1,4 +1,6 @@
-export type AtsType = "greenhouse" | "lever" | "ashby" | "jsonld";
+export type AtsType = "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "jsonld" | "adzuna";
+/** ATS whose public board can be polled by token. */
+export type BoardAts = "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday";
 
 /** One job posting in a common shape, whatever system it came from. */
 export interface NormalizedPosting {
@@ -27,6 +29,6 @@ export interface FetchResult {
 }
 
 export interface BoardRef {
-  ats: Exclude<AtsType, "jsonld">;
+  ats: BoardAts;
   token: string;
 }

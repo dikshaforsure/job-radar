@@ -19,8 +19,13 @@
 		-Server
 	}
 
+	# The sitemap is built by the API from live jobs.
+	rewrite /sitemap.xml /api/public/sitemap.xml
+
 	# Two API copies; a restarting copy drops out of rotation until its health check passes.
-	handle /api/* {
+	# /r/* are tracked resume links (PDFs served by the API); /cal/* are private calendar feeds.
+	@api path /api/* /r/* /cal/*
+	handle @api {
 		reverse_proxy api1:4000 api2:4000 {
 			lb_policy round_robin
 			lb_try_duration 10s

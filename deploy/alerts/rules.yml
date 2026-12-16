@@ -1,0 +1,64 @@
+# Prometheus-format alert rules for Grafana Cloud (Alerting → Import, or mimirtool rules load).
+# Thresholds match the SLOs in docs/slo.md.
+groups:
+  - name: jobradar
+    rules:
+      - alert: QueueBacklog
+        expr: max by (queue) (queue_oldest_seconds) > 900
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.queue }}: oldest job waiting over 15 min"
+          runbook: docs/runbooks/queue-backlog.md
+      - alert: DeadLettersGrowing
+        expr: sum(queue_failed_24h) > 20
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "More than 20 background jobs failed in 24 h (Admin → Failed jobs)"
+          runbook: docs/runbooks/queue-backlog.md
+      - alert: IngestionStale
+        expr: max(ingest_minutes_since_success) > 90
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "No company board fetched successfully for 90 min"
+          runbook: docs/runbooks/ats-format-change.md
+      - alert: CompaniesOverdue
+        expr: max(companies_overdue) > 25
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Many companies are past their fetch time: worker slow or a host failing"
+          runbook: docs/runbooks/ats-format-change.md
+      - alert: AiSpendHigh
+        expr: max(ai_cost_usd_today) > 0.8 * 2
+        labels: { severity: ticket }
+        annotations:
+          summary: "AI spend over 80% of the daily budget (AI_DAILY_BUDGET_USD, default 2)"
+          runbook: docs/runbooks/cost-spike.md
+      - alert: AiInvalidOutputs
+        expr: max(ai_schema_invalid_today) / clamp_min(max(ai_calls_today), 1) > 0.01 and max(ai_calls_today) > 50
+        labels: { severity: ticket }
+        annotations:
+          summary: "AI schema validity under 99% today"
+          runbook: docs/runbooks/provider-outage.md
+      - alert: ApiErrorRate
+        expr: sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_request_duration_seconds_count[5m])), 0.001) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "API 5xx rate above 2%"
+          runbook: docs/runbooks/provider-outage.md
+      - alert: FeedLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route="/api/jobs/feed"}[10m]))) > 0.3
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Feed P95 above 300 ms"
+      - alert: JobSupplyLow
+        expr: max(fresh_india_entry_jobs) < 100
+        for: 6h
+        labels: { severity: ticket }
+        annotations:
+          summary: "Fewer than 100 fresh India entry-level jobs: add sources (docs/supply-check.md)"

@@ -1,0 +1,31 @@
+name: ZAP baseline
+
+# Passive OWASP ZAP scan of the built web app served with the production CSP (vite preview).
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rm -f .npmrc
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @jobradar/web build
+      - run: (pnpm --filter @jobradar/web exec vite preview --port 4173 --host 127.0.0.1 &) && npx -y wait-on http://127.0.0.1:4173 --timeout 60000
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://127.0.0.1:4173
+          rules_file_name: .zap/rules.tsv
+          fail_action: true
+          allow_issue_writing: false

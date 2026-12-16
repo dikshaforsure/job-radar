@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /check
+Allow: /fresh
+Disallow: /r/
+Disallow: /cal/
+Disallow: /api/

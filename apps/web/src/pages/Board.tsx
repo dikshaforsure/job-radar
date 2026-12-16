@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Plus } from "lucide-react";
+import { BellRing, Check, Copy, Eye, ExternalLink, Link2, Mail, MessageSquareText, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Postmark } from "../components/Postmark";
 import { Button, Empty, Field, Input, Notice, PageTitle, Panel, Select, Skeleton, cx, linkButton } from "../components/ui";
 import { api } from "../lib/api";
+import { useCopy } from "../lib/copy";
+import { ago } from "../lib/format";
 import type { Application, ApplicationStatus } from "../lib/types";
 
 const COLUMNS: { key: string; label: string; statuses: ApplicationStatus[] }[] = [
@@ -50,6 +52,7 @@ function AppCard({ app, onStatus, busy }: { app: Application; onStatus: (s: Appl
         ) : null}
       </div>
       {app.explanation && <p className={cx("mt-2 text-[13px] leading-snug", ghosted || closed ? "text-fail" : "text-inland-600")}>{app.explanation}</p>}
+      <AppSignals app={app} />
       <div className="mt-2.5 flex items-center gap-2">
         <Select aria-label={`Status for ${app.title}`} value={app.status} disabled={busy} onChange={(e) => onStatus(e.target.value as ApplicationStatus)} className="h-8 flex-1 text-sm">
           {Object.entries(STATUS_LABEL).map(([k, v]) => (
@@ -65,6 +68,109 @@ function AppCard({ app, onStatus, busy }: { app: Application; onStatus: (s: Appl
         )}
       </div>
     </li>
+  );
+}
+
+const EMAIL_WORD: Record<string, string> = { confirmation: "Received", rejection: "Rejection", interview: "Interview invite", assessment: "Assessment", offer: "Offer", other: "Email" };
+const OUTREACH: { kind: "email" | "linkedin" | "referral"; label: string }[] = [
+  { kind: "email", label: "Email" },
+  { kind: "linkedin", label: "LinkedIn note" },
+  { kind: "referral", label: "Referral ask" },
+];
+
+/** What Job Radar has heard about this application: forwarded emails, resume opens, follow-up timing. */
+function AppSignals({ app }: { app: Application }) {
+  const qc = useQueryClient();
+  const { copied, copy } = useCopy();
+  const [drawer, setDrawer] = useState<"email" | "linkedin" | "referral" | null>(null);
+  const draft = useQuery({
+    queryKey: ["outreach", app.id, drawer],
+    queryFn: () => api<{ subject: string | null; text: string; gmailUrl: string | null }>(`/applications/${app.id}/outreach`, { method: "POST", json: { kind: drawer } }),
+    enabled: !!drawer,
+    staleTime: Infinity,
+  });
+  const dismiss = useMutation({ mutationFn: (id: number) => api(`/reminders/${id}/dismiss`, { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["applications"] }) });
+  const mail = app.emails[0];
+  const resumeLink = `${location.origin}/r/${app.linkToken}`;
+  const canFollowUp = app.status === "applied" || app.status === "interview";
+  return (
+    <div className="mt-2 space-y-1.5 text-[13px] leading-snug">
+      {mail && (
+        <p className="flex gap-1.5 text-inland-700">
+          <Mail className="mt-0.5 size-3.5 shrink-0 text-inland-500" aria-hidden />
+          <span>
+            <span className="font-semibold">{EMAIL_WORD[mail.kind] ?? "Email"}</span>, {ago(mail.receivedAt)}
+            {mail.evidence && <span className="text-inland-600">: "{mail.evidence}"</span>}
+          </span>
+        </p>
+      )}
+      {app.views.count > 0 && app.views.lastAt && (
+        <p className="flex gap-1.5 text-postmark">
+          <Eye className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Resume link opened {app.views.count === 1 ? "once" : `${app.views.count} times`}, last {ago(app.views.lastAt)}
+        </p>
+      )}
+      {app.reminder && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded bg-info-50 px-2 py-1.5 text-info">
+          <BellRing className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">{app.reminder.kind === "follow_up_5" ? "5 days, no reply. A short follow-up is fair now." : "10 days, no reply. One last follow-up, then move on."}</span>
+          <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setDrawer("email")}>
+            Draft it
+          </button>
+          <button type="button" className="text-info/80 underline underline-offset-2" onClick={() => dismiss.mutate(app.reminder!.id)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {(canFollowUp || app.status === "saved") && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
+          {canFollowUp && (
+            <button type="button" className="inline-flex items-center gap-1 font-semibold text-inland-700 hover:text-ink" onClick={() => setDrawer(drawer ? null : "email")} aria-expanded={!!drawer}>
+              <MessageSquareText className="size-3.5" aria-hidden />
+              Follow up
+            </button>
+          )}
+          <button type="button" className="inline-flex items-center gap-1 font-semibold text-inland-700 hover:text-ink" onClick={() => copy(`link-${app.id}`, resumeLink)} title="A resume link that tells you when it's opened">
+            {copied === `link-${app.id}` ? <Check className="size-3.5 text-pass" aria-hidden /> : <Link2 className="size-3.5" aria-hidden />}
+            {copied === `link-${app.id}` ? "Link copied" : "Copy resume link"}
+          </button>
+        </div>
+      )}
+      {drawer && (
+        <div className="rounded border border-inland-200 bg-inland-50 p-2">
+          <div role="tablist" aria-label="Draft type" className="mb-2 flex flex-wrap gap-1">
+            {OUTREACH.map((o) => (
+              <button key={o.kind} role="tab" type="button" aria-selected={drawer === o.kind} onClick={() => setDrawer(o.kind)} className={cx("whitespace-nowrap rounded px-2 py-1 font-semibold", drawer === o.kind ? "bg-ink text-white" : "text-inland-700 hover:bg-inland-100")}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          {draft.isPending ? (
+            <div className="skeleton h-16" aria-busy="true" />
+          ) : draft.isError ? (
+            <p className="text-fail">{draft.error.message}</p>
+          ) : (
+            <>
+              {draft.data.subject && <p className="mb-1 font-semibold text-ink">{draft.data.subject}</p>}
+              <p className="whitespace-pre-line text-ink">{draft.data.text}</p>
+              {drawer === "linkedin" && <p className="tnum mt-1 text-inland-500">{draft.data.text.length} / 300 characters</p>}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Button size="sm" onClick={() => copy(`d-${app.id}`, draft.data.subject ? `${draft.data.subject}\n\n${draft.data.text}` : draft.data.text)}>
+                  {copied === `d-${app.id}` ? <Check className="size-3.5 text-pass" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                  {copied === `d-${app.id}` ? "Copied" : "Copy"}
+                </Button>
+                {draft.data.gmailUrl && (
+                  <a href={draft.data.gmailUrl} target="_blank" rel="noopener noreferrer" className={linkButton("secondary", "sm")}>
+                    Open in Gmail
+                  </a>
+                )}
+              </div>
+              <p className="mt-1.5 text-inland-500">Built from your profile. Edit before sending; Job Radar never sends it for you.</p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

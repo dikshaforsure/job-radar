@@ -1,7 +1,10 @@
-import { and, desc, eq, gte, isNull, notInArray, sql } from "drizzle-orm";
-import { evaluateEligibility, scoreJob, type Profile } from "@jobradar/shared";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { affinityBoost, evaluateEligibility, learnAffinity, scoreJob, type Affinity, type LearnEvent, type Profile } from "@jobradar/shared";
+import { createHash } from "node:crypto";
+import { env } from "../config.js";
+import { onBoardChanged } from "./live.js";
 import { db } from "../db/client.js";
-import { interactions, jobs } from "../db/schema.js";
+import { applications, interactions, jobs } from "../db/schema.js";
 
 export interface FeedFilters {
   bucket?: "strong" | "stretch" | "all";
@@ -23,20 +26,30 @@ const WINDOW_DAYS = 45;
  * Personal feed. SQL narrows to open, India, tech, entry-level jobs from the last 45 days that the
  * user hasn't dismissed; TypeScript then runs eligibility and scoring (pure, explainable) and sorts.
  */
-export async function buildFeed(userId: string, profile: Profile, f: FeedFilters, now = new Date()) {
-  const dismissed = db.select({ id: interactions.jobId }).from(interactions).where(and(eq(interactions.userId, userId), eq(interactions.type, "dismiss")));
-  const conds = [
-    isNull(jobs.closedAt),
-    eq(jobs.isIndia, true),
-    eq(jobs.isTech, true),
-    eq(jobs.isEntry, true),
-    gte(jobs.firstSeenAt, new Date(now.getTime() - WINDOW_DAYS * 864e5)),
-    notInArray(jobs.id, dismissed),
-  ];
-  if (f.freshOnly) conds.push(gte(jobs.firstSeenAt, new Date(now.getTime() - 864e5)));
-  if (f.q) conds.push(sql`(${jobs.title} ilike ${"%" + f.q + "%"} or ${jobs.companyName} ilike ${"%" + f.q + "%"})`);
+// Tests write jobs and read the feed straight after, so they skip the snapshot.
+const CANDIDATE_TTL_MS = env.NODE_ENV === "test" ? 0 : 60_000;
+type Candidate = {
+  id: string;
+  title: string;
+  companyName: string;
+  locationText: string;
+  applyUrl: string;
+  structured: (typeof jobs.$inferSelect)["structured"];
+  structuredBy: (typeof jobs.$inferSelect)["structuredBy"];
+  firstSeenAt: Date;
+  deadline: string | null;
+  source: string;
+};
+let candidates: { at: number; rows: Candidate[] } | null = null;
+let loading: Promise<Candidate[]> | null = null;
 
-  const rows = await db
+/**
+ * Open India entry-level tech jobs from the last WINDOW_DAYS. The same for every user and changed only
+ * by ingestion, so one snapshot serves all feeds for a minute; concurrent misses share one query.
+ */
+async function candidateJobs(now: Date): Promise<Candidate[]> {
+  if (candidates && Date.now() - candidates.at < CANDIDATE_TTL_MS) return candidates.rows;
+  loading ??= db
     .select({
       id: jobs.id,
       title: jobs.title,
@@ -50,31 +63,78 @@ export async function buildFeed(userId: string, profile: Profile, f: FeedFilters
       source: jobs.source,
     })
     .from(jobs)
-    .where(and(...conds))
+    .where(and(isNull(jobs.closedAt), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), gte(jobs.firstSeenAt, new Date(now.getTime() - WINDOW_DAYS * 864e5))))
     .orderBy(desc(jobs.firstSeenAt))
-    .limit(3000);
+    .limit(3000)
+    .then((rows) => {
+      candidates = { at: Date.now(), rows: rows as Candidate[] };
+      return candidates.rows;
+    })
+    .finally(() => {
+      loading = null;
+    });
+  return loading;
+}
 
-  const saved = new Set(
-    (await db.select({ id: interactions.jobId }).from(interactions).where(and(eq(interactions.userId, userId), eq(interactions.type, "save")))).map((r) => r.id),
-  );
+/** Tests and admin hides call this so a change shows up at once. */
+export const clearFeedCache = () => {
+  candidates = null;
+};
 
+// ---------------------------------------------------------------- per-user scored list
+// Scoring every candidate is the same work for page 1, page 2 and every bucket tab. It is kept per
+// user until their profile or the snapshot changes, or a board change (save, dismiss, apply; from
+// any API copy, via LISTEN/NOTIFY) invalidates it.
+const SCORED_TTL_MS = env.NODE_ENV === "test" ? 0 : 60_000;
+const MAX_USERS = 5000;
+const scoredCache = new Map<string, { key: string; at: number; scored: ReturnType<typeof scoreAll> }>();
+export const invalidateUserFeed = (userId: string) => void scoredCache.delete(userId);
+onBoardChanged(invalidateUserFeed);
+
+function scoreAll(rows: Candidate[], profile: Profile, affinity: Affinity, saved: Set<string>, now: Date) {
   // Companies often post the same role twice (one per city or team). Show it once.
   const seenKey = new Set<string>();
-  const unique = rows.filter((r) => {
-    const k = `${r.companyName}|${r.title.toLowerCase()}|${r.locationText.toLowerCase()}`;
-    if (seenKey.has(k)) return false;
-    seenKey.add(k);
-    return true;
-  });
-
-  const scored = unique
+  return rows
+    .filter((r) => {
+      const k = `${r.companyName}|${r.title.toLowerCase()}|${r.locationText.toLowerCase()}`;
+      if (seenKey.has(k)) return false;
+      seenKey.add(k);
+      return true;
+    })
     .map((r) => {
       const eligibility = evaluateEligibility(profile, r.structured);
-      const score = scoreJob(profile, { title: r.title, structured: r.structured, firstSeenAt: r.firstSeenAt }, now);
-      return { ...r, eligibility: eligibility.overall, eligibilityChecks: eligibility.checks, ...score, saved: saved.has(r.id), fresh: now.getTime() - r.firstSeenAt.getTime() < 864e5 };
-    })
+      const base = scoreJob(profile, { title: r.title, structured: r.structured, firstSeenAt: r.firstSeenAt }, now);
+      const boost = affinityBoost(affinity, { companyName: r.companyName, title: r.title, skills: [...r.structured.mustHaveSkills, ...r.structured.niceToHaveSkills] });
+      const score = { ...base, score: Math.max(0, Math.min(100, base.score + boost.points)), reasons: boost.reason ? [boost.reason, ...base.reasons] : base.reasons };
+      return { ...r, eligibility: eligibility.overall, eligibilityChecks: eligibility.checks, ...score, because: boost.reason, saved: saved.has(r.id), fresh: now.getTime() - r.firstSeenAt.getTime() < 864e5 };
+    });
+}
+
+async function scoredFor(userId: string, profile: Profile, now: Date) {
+  const all = await candidateJobs(now);
+  const key = `${candidates?.at ?? 0}|${createHash("sha1").update(JSON.stringify(profile)).digest("base64")}`;
+  const hit = scoredCache.get(userId);
+  if (hit && hit.key === key && Date.now() - hit.at < SCORED_TTL_MS) return hit.scored;
+  // One read of the user's saves and dismissals, alongside the learning signal.
+  const [mine, affinity] = await Promise.all([
+    db.select({ id: interactions.jobId, type: interactions.type }).from(interactions).where(and(eq(interactions.userId, userId), sql`${interactions.type} in ('save', 'dismiss')`)),
+    userAffinity(userId, now),
+  ]);
+  const dismissed = new Set(mine.filter((r) => r.type === "dismiss").map((r) => r.id));
+  const saved = new Set(mine.filter((r) => r.type === "save").map((r) => r.id));
+  const scored = scoreAll(all.filter((r) => !dismissed.has(r.id)), profile, affinity, saved, now);
+  if (scoredCache.size >= MAX_USERS) scoredCache.delete(scoredCache.keys().next().value!);
+  scoredCache.set(userId, { key, at: Date.now(), scored });
+  return scored;
+}
+
+export async function buildFeed(userId: string, profile: Profile, f: FeedFilters, now = new Date()) {
+  const q = f.q?.toLowerCase();
+  const scored = (await scoredFor(userId, profile, now))
     .filter((r) => {
       const s = r.structured;
+      if (f.freshOnly && !r.fresh) return false;
+      if (q && !r.title.toLowerCase().includes(q) && !r.companyName.toLowerCase().includes(q)) return false;
       if (f.eligibleOnly && r.eligibility !== "eligible") return false;
       if (f.jobType && s.jobType !== f.jobType) return false;
       if (f.mode && s.mode !== f.mode) return false;
@@ -166,3 +226,28 @@ export async function feedStats() {
   return r!;
 }
 
+
+/** Learning feed: the user's saves, applications and dismissals over the last 120 days, decayed. */
+export async function userAffinity(userId: string, now = new Date()): Promise<Affinity> {
+  const since = new Date(now.getTime() - 120 * 864e5);
+  const [inter, apps] = await Promise.all([
+    db
+      .select({ type: interactions.type, reason: interactions.reason, at: interactions.createdAt, companyName: jobs.companyName, title: jobs.title, structured: jobs.structured })
+      .from(interactions)
+      .innerJoin(jobs, eq(jobs.id, interactions.jobId))
+      .where(and(eq(interactions.userId, userId), gte(interactions.createdAt, since))),
+    db
+      .select({ at: applications.createdAt, companyName: jobs.companyName, title: jobs.title, structured: jobs.structured })
+      .from(applications)
+      .innerJoin(jobs, eq(jobs.id, applications.jobId))
+      .where(and(eq(applications.userId, userId), gte(applications.createdAt, since))),
+  ]);
+  const skills = (s: { mustHaveSkills: string[]; niceToHaveSkills: string[] }) => [...s.mustHaveSkills, ...s.niceToHaveSkills];
+  const events: LearnEvent[] = [
+    ...inter
+      .filter((i) => i.type === "save" || i.type === "dismiss")
+      .map((i) => ({ type: i.type as "save" | "dismiss", reason: i.reason, at: i.at, job: { companyName: i.companyName, title: i.title, skills: skills(i.structured) } })),
+    ...apps.map((a) => ({ type: "apply" as const, at: a.at, job: { companyName: a.companyName, title: a.title, skills: skills(a.structured) } })),
+  ];
+  return learnAffinity(events, now);
+}

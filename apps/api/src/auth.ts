@@ -17,6 +17,8 @@ export const auth = betterAuth({
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
       : {},
+  // No cookieCache: it would keep a signed-out or deleted account's session valid for its maxAge.
+  // The session lookup is one indexed read; the feed's cost is in scoring, which is cached instead.
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   advanced: { useSecureCookies: env.PUBLIC_URL.startsWith("https://") },
 });

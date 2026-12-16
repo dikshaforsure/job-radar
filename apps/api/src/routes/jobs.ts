@@ -2,12 +2,12 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { DismissReason, evaluateEligibility, scoreJob } from "@jobradar/shared";
+import { DismissReason, evaluateEligibility, prepPack, scoreJob } from "@jobradar/shared";
 import { db } from "../db/client.js";
 import { applications, interactions, jobs } from "../db/schema.js";
 import { handler, HttpError, parse } from "../lib/http.js";
 import type { AuthedRequest } from "../auth.js";
-import { buildFeed } from "../services/feed.js";
+import { buildFeed, invalidateUserFeed } from "../services/feed.js";
 import { fitCheck } from "../services/fitcheck.js";
 import { resolveLink } from "../services/resolver.js";
 import { getProfile } from "./profile.js";
@@ -86,6 +86,7 @@ jobsRouter.get(
       job: { ...job, rawHash: undefined, structuredHash: undefined },
       eligibility: profileRow ? evaluateEligibility(profileRow.data, job.structured) : null,
       score: profileRow ? scoreJob(profileRow.data, { title: job.title, structured: job.structured, firstSeenAt: job.firstSeenAt }) : null,
+      prep: prepPack(job.structured, { title: job.title, profileSkills: profileRow?.data.skills.map((s) => s.name) }),
       saved: mine.some((m) => m.type === "save"),
       dismissed: mine.find((m) => m.type === "dismiss")?.reason ?? null,
       application: app ?? null,
@@ -111,6 +112,7 @@ jobsRouter.put(
   handler(async (req, res) => {
     const id = parse(z.string().uuid(), req.params.id);
     await db.insert(interactions).values({ userId: (req as AuthedRequest).userId, jobId: id, type: "save" }).onConflictDoNothing();
+    invalidateUserFeed((req as AuthedRequest).userId);
     res.status(204).end();
   }),
 );
@@ -120,6 +122,7 @@ jobsRouter.delete(
   handler(async (req, res) => {
     const id = parse(z.string().uuid(), req.params.id);
     await db.delete(interactions).where(and(eq(interactions.userId, (req as AuthedRequest).userId), eq(interactions.jobId, id), eq(interactions.type, "save")));
+    invalidateUserFeed((req as AuthedRequest).userId);
     res.status(204).end();
   }),
 );
@@ -133,6 +136,7 @@ jobsRouter.put(
       .insert(interactions)
       .values({ userId: (req as AuthedRequest).userId, jobId: id, type: "dismiss", reason })
       .onConflictDoUpdate({ target: [interactions.userId, interactions.jobId, interactions.type], set: { reason } });
+    invalidateUserFeed((req as AuthedRequest).userId);
     res.status(204).end();
   }),
 );
@@ -142,6 +146,7 @@ jobsRouter.delete(
   handler(async (req, res) => {
     const id = parse(z.string().uuid(), req.params.id);
     await db.delete(interactions).where(and(eq(interactions.userId, (req as AuthedRequest).userId), eq(interactions.jobId, id), eq(interactions.type, "dismiss")));
+    invalidateUserFeed((req as AuthedRequest).userId);
     res.status(204).end();
   }),
 );

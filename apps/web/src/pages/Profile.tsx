@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Plus, Trash, Upload, X } from "lucide-react";
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { Profile } from "@jobradar/shared";
 import { INDIA_CITIES } from "@jobradar/shared/location";
 import { SKILLS } from "@jobradar/shared/skills";
-import { Button, Field, Input, Notice, PageTitle, Panel, Select, Skeleton, Textarea, cx } from "../components/ui";
+import { Button, Field, Input, Notice, PageTitle, Panel, Select, Skeleton, Textarea, cx, linkButton } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 import type { ProfileResponse } from "../lib/types";
 
@@ -291,6 +291,37 @@ export function ProfileForm({ initial, version, draftNote, onSaved }: { initial:
         </div>
       </Section>
 
+      <Section title="Contact details for your resume">
+        <p className="mb-3 text-sm text-inland-600">Printed on your resume PDF and used by the autofill extension. Leave out anything you don't want on it.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["email", "Email", "email", "email"],
+              ["phone", "Phone", "tel", "tel"],
+              ["city", "City", "text", "address-level2"],
+              ["linkedinUrl", "LinkedIn URL", "url", "url"],
+              ["portfolioUrl", "Portfolio or website", "url", "url"],
+            ] as const
+          ).map(([key, label, type, ac]) => (
+            <Field key={key} label={label}>
+              <Input
+                type={type}
+                autoComplete={ac}
+                maxLength={300}
+                value={p.contact?.[key] ?? ""}
+                placeholder={type === "url" ? "https://" : undefined}
+                onChange={(e) =>
+                  update((d) => ({
+                    ...d,
+                    contact: { email: null, phone: null, linkedinUrl: null, portfolioUrl: null, city: null, ...d.contact, [key]: e.target.value.trim() || null },
+                  }))
+                }
+              />
+            </Field>
+          ))}
+        </div>
+      </Section>
+
       <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center gap-3 border-t border-inland-200 bg-inland-50/95 px-4 py-3 backdrop-blur-sm md:bottom-0">
         <Button type="submit" variant="primary" loading={save.isPending}>
           Save profile
@@ -309,8 +340,26 @@ export function ProfilePage() {
   if (q.isError) return <Notice tone="fail">{q.error.message}</Notice>;
   return (
     <div className="mx-auto max-w-3xl">
-      <PageTitle sub="Everything here is checked against each job. Nothing is shared with companies.">Your profile</PageTitle>
+      <PageTitle
+        sub="Everything here is checked against each job. Nothing is shared with companies."
+        right={
+          <div className="flex gap-2">
+            <Link to="/answers" className={linkButton("secondary", "sm")}>
+              Saved answers
+            </Link>
+            <Link to="/connections" className={linkButton("secondary", "sm")}>
+              Connections
+            </Link>
+            <Link to="/referrals" className={linkButton("secondary", "sm")}>
+              Referrals
+            </Link>
+          </div>
+        }
+      >
+        Your profile
+      </PageTitle>
       <ProfileForm key={q.data.version} initial={q.data.profile ?? EMPTY} version={q.data.version} onSaved={() => undefined} />
+      <YourData />
     </div>
   );
 }
@@ -415,5 +464,42 @@ export function WelcomePage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** DPDP-style rights: take everything with you, or delete it all. */
+function YourData() {
+  const [confirm, setConfirm] = useState("");
+  const del = useMutation({
+    mutationFn: () => api("/account", { method: "DELETE", json: { confirm } }),
+    onSuccess: () => {
+      localStorage.clear();
+      location.assign("/check");
+    },
+  });
+  return (
+    <Panel as="section" className="mt-6 p-4 md:p-5">
+      <h2 className="text-[17px] font-bold">Your data</h2>
+      <p className="mt-1 text-sm text-inland-600">Download everything Job Radar stores about you as one JSON file, or delete your account and all of it.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href="/api/account/export" className={linkButton("secondary")} download>
+          Download my data
+        </a>
+      </div>
+      <details className="mt-4">
+        <summary className="cursor-pointer text-sm font-semibold text-fail">Delete my account</summary>
+        <div className="mt-2 space-y-2">
+          <p className="text-sm text-inland-700">This deletes your profile, applications, saved answers, resumes, forwarded emails and connections. It can't be undone.</p>
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold text-inland-700">Type "delete my account" to confirm</span>
+            <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          </label>
+          <Button variant="danger" disabled={confirm !== "delete my account"} loading={del.isPending} onClick={() => del.mutate()}>
+            Delete my account and data
+          </Button>
+          {del.isError && <Notice tone="fail">{del.error.message}</Notice>}
+        </div>
+      </details>
+    </Panel>
   );
 }

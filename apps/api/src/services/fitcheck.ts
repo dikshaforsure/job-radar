@@ -1,6 +1,5 @@
 import { evaluateEligibility, normalizeSkill, scoreJob, SKILLS, skillEvidenceMap, type Profile } from "@jobradar/shared";
-import { aiAvailable } from "../config.js";
-import { AiUnavailableError, runAiTask } from "../ai/runAiTask.js";
+import { AiUnavailableError, aiAvailableFor, runAiTask } from "../ai/runAiTask.js";
 import { fitCheckTask } from "../ai/tasks.js";
 import { keepGrounded } from "../lib/grounding.js";
 
@@ -63,7 +62,7 @@ export async function fitCheck(profile: Profile, job: JobLike, userId: string) {
 
   let narrative: { summary: string; strengths: { point: string; quote: string }[]; gaps: { point: string; quote: string; suggestion: string }[]; droppedClaims: number } | null = null;
   let aiNote: string | null = null;
-  if (aiAvailable()) {
+  if (await aiAvailableFor(userId)) {
     try {
       const pText = profileText(profile);
       const jText = `${job.title}\n${job.descriptionText.slice(0, 10000)}`;

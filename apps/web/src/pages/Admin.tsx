@@ -1,4 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
+import { cx } from "../components/ui";
+import { DeadLettersTab, DrivesTab, ImportsTab, ScamTab, TelegramTab } from "./AdminTabs";
 import { Empty, Notice, PageTitle, Panel, Skeleton } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 
@@ -31,7 +34,7 @@ function Table({ title, rows }: { title: string; rows: [string, string | number,
   );
 }
 
-export function AdminPage() {
+function HealthTab() {
   const q = useQuery({ queryKey: ["admin-stats"], queryFn: () => api<Stats>("/admin/stats"), refetchInterval: 60_000 });
   if (q.isPending) return <Skeleton className="h-64 w-full" />;
   if (q.isError)
@@ -43,7 +46,6 @@ export function AdminPage() {
   const { jobs, boards, ai24h } = q.data;
   return (
     <>
-      <PageTitle sub="Job supply is the number that matters: open, India, tech, entry-level roles.">Supply and health</PageTitle>
       <div className="grid gap-4 md:grid-cols-3">
         <Table
           title="Jobs"
@@ -74,6 +76,40 @@ export function AdminPage() {
           ]}
         />
       </div>
+    </>
+  );
+}
+
+const TABS = [
+  { key: "health", label: "Supply and health", el: <HealthTab /> },
+  { key: "imports", label: "Career pages", el: <ImportsTab /> },
+  { key: "drives", label: "Fresher drives", el: <DrivesTab /> },
+  { key: "telegram", label: "Telegram", el: <TelegramTab /> },
+  { key: "scam", label: "Scam review", el: <ScamTab /> },
+  { key: "failed", label: "Failed jobs", el: <DeadLettersTab /> },
+] as const;
+
+export function AdminPage() {
+  const [params, setParams] = useSearchParams();
+  const active = TABS.find((t) => t.key === params.get("tab")) ?? TABS[0];
+  return (
+    <>
+      <PageTitle sub="Job supply is the number that matters: open, India, tech, entry-level roles.">Admin</PageTitle>
+      <div role="tablist" aria-label="Admin sections" className="mb-4 flex gap-1 overflow-x-auto border-b border-inland-200">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            type="button"
+            aria-selected={t.key === active.key}
+            onClick={() => setParams(t.key === "health" ? {} : { tab: t.key }, { replace: true })}
+            className={cx("-mb-px shrink-0 border-b-[3px] px-3 py-2 text-[15px] font-semibold", t.key === active.key ? "border-ink text-ink" : "border-transparent text-inland-600 hover:text-ink")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{active.el}</div>
     </>
   );
 }

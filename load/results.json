@@ -1,0 +1,51 @@
+{
+  "at": "2026-12-16T23:53:17.760Z",
+  "durationSeconds": 15,
+  "connections": 50,
+  "results": [
+    {
+      "scenario": "feed (signed in)",
+      "rps": 614,
+      "p50": 73,
+      "p90": 113,
+      "p97_5": 151,
+      "p99": 187,
+      "errors": 0,
+      "sloP95Ms": 300,
+      "pass": true
+    },
+    {
+      "scenario": "board (signed in)",
+      "rps": 689,
+      "p50": 66,
+      "p90": 98,
+      "p97_5": 115,
+      "p99": 125,
+      "errors": 0,
+      "sloP95Ms": 300,
+      "pass": true
+    },
+    {
+      "scenario": "public fresh jobs",
+      "rps": 1083,
+      "p50": 45,
+      "p90": 66,
+      "p97_5": 82,
+      "p99": 101,
+      "errors": 0,
+      "sloP95Ms": 300,
+      "pass": true
+    },
+    {
+      "scenario": "public insights",
+      "rps": 2740,
+      "p50": 15,
+      "p90": 30,
+      "p97_5": 46,
+      "p99": 61,
+      "errors": 0,
+      "sloP95Ms": 300,
+      "pass": true
+    }
+  ]
+}

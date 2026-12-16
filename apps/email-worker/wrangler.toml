@@ -1,0 +1,9 @@
+# Deploy with `pnpm --filter @jobradar/email-worker deploy` after `wrangler login`.
+# Then in Cloudflare Email Routing, add a catch-all rule for the inbox subdomain → this worker.
+name = "jobradar-inbound"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+API_URL = "https://jobradar.example/api/inbound/email"
+# Secret: `wrangler secret put INBOUND_EMAIL_SECRET` (same value as the API's INBOUND_EMAIL_SECRET).

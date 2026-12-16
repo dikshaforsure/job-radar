@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardApiUrl,
   detectBoardsInHtml,
   detectFromUrl,
+  normalizeWorkday,
+  parseWorkdayToken,
   fetchBoard,
   htmlToText,
   normalizeAshby,
@@ -146,5 +149,122 @@ describe("detection", () => {
 describe("htmlToText", () => {
   it("drops scripts and keeps structure", () => {
     expect(htmlToText("<p>Hi&nbsp;there</p><script>alert(1)</script><ul><li>A</li></ul>")).toBe("Hi there\n\n• A");
+  });
+});
+
+describe("Phase 1 adapters and discovery", async () => {
+  const { normalizeWorkable, normalizeSmartRecruiters, detectPlatformLabel, findCareerLinks } = await import("../src/index.js");
+
+  it("normalizes Workable", () => {
+    const [p] = normalizeWorkable("acme", {
+      name: "Acme",
+      jobs: [{ title: "SDE 1", shortcode: "AB12", url: "https://apply.workable.com/acme/j/AB12/", telecommuting: false, locations: [{ city: "Pune", region: "Maharashtra", country: "India" }], description: "<p>2025 batch</p>", published_on: "2026-12-01" }],
+    });
+    expect(p).toMatchObject({ source: "workable", externalId: "AB12", locationText: "Pune, Maharashtra, India", descriptionText: "2025 batch", companyName: "Acme" });
+  });
+
+  it("normalizes SmartRecruiters with details", () => {
+    const list = [{ id: "7440001", name: "Graduate Engineer", location: { city: "Chennai", country: "in" }, company: { name: "Bigco" } }];
+    const details = new Map([["7440001", { ...list[0]!, applyUrl: "https://jobs.smartrecruiters.com/Bigco/7440001/apply", jobAd: { sections: { jobDescription: { title: "Role", text: "<p>Java</p>" } } } }]]);
+    const [p] = normalizeSmartRecruiters("Bigco", list, details);
+    expect(p).toMatchObject({ source: "smartrecruiters", locationText: "Chennai, India", applyUrl: "https://jobs.smartrecruiters.com/Bigco/7440001/apply" });
+    expect(p!.descriptionText).toContain("Java");
+  });
+
+  it("detects Workable and SmartRecruiters links", () => {
+    expect(detectFromUrl("https://apply.workable.com/acme/j/AB12/")).toMatchObject({ kind: "workable", board: { ats: "workable", token: "acme" }, postingId: "AB12" });
+    expect(detectFromUrl("https://jobs.smartrecruiters.com/Bigco/744000012345-graduate-engineer")).toMatchObject({ kind: "smartrecruiters", board: { token: "Bigco" }, postingId: "744000012345" });
+    expect(detectBoardsInHtml('<iframe src="https://apply.workable.com/api/v1/widget/accounts/acme"></iframe>')).toEqual([{ ats: "workable", token: "acme" }]);
+  });
+
+  it("labels Indian career platforms", () => {
+    expect(detectPlatformLabel("https://acme.darwinbox.in/ms/candidate/careers")).toBe("darwinbox");
+    expect(detectPlatformLabel("https://acme.keka.com/careers/")).toBe("keka");
+    expect(detectPlatformLabel("https://example.com")).toBeNull();
+  });
+
+  it("finds careers links on a homepage", () => {
+    const html = '<a href="/about">About</a><a href="/careers">Careers</a><a href="https://twitter.com/jobs">x</a>';
+    expect(findCareerLinks(html, "https://www.acme.in/")[0]).toBe("https://www.acme.in/careers");
+  });
+});
+
+describe("workday", () => {
+  it("detects a career site and a posting URL", () => {
+    const d = detectFromUrl("https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/India-Bengaluru/Software-Engineer_JR1990001");
+    expect(d.board).toEqual({ ats: "workday", token: "nvidia.wd5|NVIDIAExternalCareerSite" });
+    expect(d.postingId).toBe("JR1990001");
+    expect(detectFromUrl("https://acme.wd3.myworkdayjobs.com/Careers").board).toEqual({ ats: "workday", token: "acme.wd3|Careers" });
+  });
+  it("finds a Workday board linked from a careers page", () => {
+    const refs = detectBoardsInHtml('<a href="https://acme.wd3.myworkdayjobs.com/en-US/External">Open roles</a>');
+    expect(refs).toContainEqual({ ats: "workday", token: "acme.wd3|External" });
+  });
+  it("rejects malformed tokens", () => {
+    expect(parseWorkdayToken("acme|")).toBeNull();
+    expect(parseWorkdayToken("acme.wd3|a/b")).toBeNull();
+    expect(parseWorkdayToken("acme.wd3|External")?.host).toBe("acme.wd3.myworkdayjobs.com");
+  });
+  it("normalizes list items with their details", () => {
+    const list = [{ title: "Graduate Engineer", externalPath: "/job/Pune/Graduate-Engineer_R123", locationsText: "Pune, India" }];
+    const details = new Map([["/job/Pune/Graduate-Engineer_R123", { jobPostingInfo: { title: "Graduate Engineer", jobDescription: "<p>2026 batch. Java.</p>", location: "Pune, India", jobReqId: "R123", timeType: "Full time", startDate: "2026-12-01" }, hiringOrganization: { name: "Acme" } }]]);
+    const [p] = normalizeWorkday("acme.wd3|External", list, details);
+    expect(p).toMatchObject({ source: "workday", externalId: "R123", companyName: "Acme", url: "https://acme.wd3.myworkdayjobs.com/External/job/Pune/Graduate-Engineer_R123", descriptionText: "2026 batch. Java." });
+  });
+});
+
+describe("fetchBoard network paths (fake fetch)", () => {
+  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+  const fakeFetch = (routes: [RegExp, (init?: RequestInit) => Response][]) =>
+    (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      for (const [re, fn] of routes) if (re.test(u)) return fn(init);
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+  it("reads a Workday site: search, then details for India postings only", async () => {
+    const posts: unknown[] = [];
+    const f = fakeFetch([
+      [/\/jobs$/, (init) => (posts.push(JSON.parse(String(init?.body))), json({ total: 2, jobPostings: [{ title: "Graduate Engineer", externalPath: "/job/Pune/Graduate-Engineer_R1", locationsText: "Pune, India" }, { title: "Sales", externalPath: "/job/Berlin/Sales_R2", locationsText: "Berlin" }] }))],
+      [/\/job\/Pune\/Graduate-Engineer_R1$/, () => json({ jobPostingInfo: { title: "Graduate Engineer", jobReqId: "R1", jobDescription: "<p>2026 batch</p>", location: "Pune, India" }, hiringOrganization: { name: "Acme" } })],
+    ]);
+    const r = await fetchBoard({ ats: "workday", token: "acme.wd3|External" }, { fetchImpl: f });
+    expect(r.status).toBe("ok");
+    expect(r.postings.map((p) => p.externalId)).toEqual(["R1"]);
+    expect(posts[0]).toMatchObject({ searchText: "India", limit: 20, offset: 0 });
+  });
+
+  it("maps Workday 422 to not_found and a bad token to error", async () => {
+    expect((await fetchBoard({ ats: "workday", token: "acme.wd3|External" }, { fetchImpl: fakeFetch([[/\/jobs$/, () => new Response("", { status: 422 })]]) })).status).toBe("not_found");
+    expect((await fetchBoard({ ats: "workday", token: "nope" }, { fetchImpl: fakeFetch([]) })).status).toBe("error");
+  });
+
+  it("reads SmartRecruiters with paging and India details", async () => {
+    const f = fakeFetch([
+      [/postings\?limit=100&offset=0$/, () => json({ totalFound: 2, content: [{ id: "111111", name: "SDE Intern", location: { country: "in", city: "Bengaluru" }, ref: "x" }, { id: "222222", name: "AE", location: { country: "us", city: "Austin" } }] })],
+      [/postings\/111111$/, () => json({ id: "111111", name: "SDE Intern", jobAd: { sections: { jobDescription: { text: "<p>Java</p>" } } }, applyUrl: "https://jobs.smartrecruiters.com/Acme/111111" })],
+    ]);
+    const r = await fetchBoard({ ats: "smartrecruiters", token: "Acme" }, { fetchImpl: f });
+    expect(r.status).toBe("ok");
+    expect(r.postings).toHaveLength(2);
+    expect(r.postings.find((p) => p.externalId === "111111")?.descriptionText).toContain("Java");
+  });
+
+  it("handles 304, 404, 5xx and thrown errors on JSON boards", async () => {
+    const etag = '"abc"';
+    expect(await fetchBoard({ ats: "greenhouse", token: "x" }, { etag, fetchImpl: fakeFetch([[/greenhouse/, () => new Response(null, { status: 304 })]]) })).toMatchObject({ status: "not_modified", etag });
+    expect((await fetchBoard({ ats: "lever", token: "x" }, { fetchImpl: fakeFetch([]) })).status).toBe("not_found");
+    expect((await fetchBoard({ ats: "ashby", token: "x" }, { fetchImpl: fakeFetch([[/ashby/, () => new Response("", { status: 503 })]]) })).status).toBe("error");
+    expect((await fetchBoard({ ats: "lever", token: "x" }, { fetchImpl: fakeFetch([[/lever/, () => new Response("", { status: 429, headers: { "retry-after": "60" } })]]) })).status).toBe("error");
+    const boom = (async () => {
+      throw new Error("ECONNRESET");
+    }) as typeof fetch;
+    expect(await fetchBoard({ ats: "workable", token: "x" }, { fetchImpl: boom })).toMatchObject({ status: "error", error: "ECONNRESET" });
+  });
+
+  it("builds API URLs for every board type", () => {
+    expect(boardApiUrl({ ats: "workable", token: "acme" })).toContain("apply.workable.com");
+    expect(boardApiUrl({ ats: "smartrecruiters", token: "Acme" })).toContain("api.smartrecruiters.com");
+    expect(boardApiUrl({ ats: "workday", token: "acme.wd3|External" })).toBe("https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/External/jobs");
   });
 });

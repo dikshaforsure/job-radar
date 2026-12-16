@@ -21,3 +21,17 @@ export async function getJson<T>(url: string, opts: { etag?: string | null; time
   if (!res.ok) return { status: res.status, data: null, etag: null };
   return { status: res.status, data: (await res.json()) as T, etag };
 }
+
+/** POST JSON to a fixed, known ATS host (Workday's career-site search is a POST). */
+export async function postJson<T>(url: string, body: unknown, opts: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}): Promise<JsonResponse<T>> {
+  const f = opts.fetchImpl ?? fetch;
+  const res = await f(url, {
+    method: "POST",
+    headers: { "user-agent": USER_AGENT, accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify(body),
+    redirect: "follow",
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 15000),
+  });
+  if (!res.ok) return { status: res.status, data: null, etag: null };
+  return { status: res.status, data: (await res.json()) as T, etag: null };
+}

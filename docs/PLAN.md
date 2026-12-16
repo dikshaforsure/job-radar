@@ -1,5 +1,11 @@
 # Job Radar: phased build plan
 
+
+## Status
+- Phase 0: done (`b57af90`).
+- Phase 1: done. Contract and decisions in `docs/PHASE1.md`, ADRs 0005 to 0008.
+- Phase 2: done in code (`docs/PHASE2.md`, ADRs 0009 to 0012, `docs/load-test.md`). Left for production: real deploy, Groq fallback and eval-based model routing, OpenTelemetry, PostHog flags, WAL-G backups, launch.
+
 ## Context
 **The problem:**
 - Freshers apply blind. JDs say "freshers" with no batch year.

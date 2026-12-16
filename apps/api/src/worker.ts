@@ -1,10 +1,13 @@
 import * as Sentry from "@sentry/node";
+import { computeCompanyStats } from "./services/phase2.js";
 import { PgBoss } from "pg-boss";
 import { env } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { pool } from "./db/client.js";
 import { aiExtractJob, companiesDue, ingestCompany } from "./services/jobs.js";
 import { sendDailyDigests } from "./services/digest.js";
+import { processImportBatch } from "./services/careers.js";
+import { ingestAdzuna, purgeOldEmailBodies, sendDueReminders } from "./services/background.js";
 
 if (env.SENTRY_DSN) Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
 
@@ -13,6 +16,11 @@ const Q = {
   company: "ingest-company",
   extract: "extract-job",
   digest: "daily-digest",
+  imports: "career-import",
+  reminders: "follow-up-reminders",
+  retention: "retention",
+  adzuna: "adzuna",
+  companyStats: "company-stats",
 } as const;
 
 const boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: "pgboss" });
@@ -26,6 +34,29 @@ for (const name of Object.values(Q)) await boss.createQueue(name);
 await boss.schedule(Q.scan, "*/10 * * * *");
 // 03:30 UTC = 09:00 IST.
 await boss.schedule(Q.digest, "30 3 * * *");
+await boss.schedule(Q.imports, "* * * * *");
+// 04:30 UTC = 10:00 IST, so follow-up nudges arrive in working hours.
+await boss.schedule(Q.reminders, "30 4 * * *");
+await boss.schedule(Q.retention, "15 2 * * *");
+await boss.schedule(Q.adzuna, "0 1 * * *");
+await boss.schedule(Q.companyStats, "45 2 * * *");
+
+// Career-page imports: claim pending rows until none are left or the minute is nearly up.
+await boss.work(Q.imports, async () => {
+  const started = Date.now();
+  let n = 0;
+  for (;;) {
+    const done = await processImportBatch(8);
+    n += done;
+    if (!done || Date.now() - started > 50_000) break;
+  }
+  if (n) logger.info({ rows: n }, "career import batch");
+});
+
+await boss.work(Q.reminders, async () => logger.info(await sendDueReminders(), "follow-up reminders"));
+await boss.work(Q.retention, async () => logger.info(await purgeOldEmailBodies(), "retention"));
+await boss.work(Q.adzuna, async () => logger.info(await ingestAdzuna(), "adzuna"));
+await boss.work(Q.companyStats, async () => void (await computeCompanyStats()));
 
 await boss.work(Q.scan, async () => {
   const due = await companiesDue(100);

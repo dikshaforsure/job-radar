@@ -33,3 +33,22 @@ loki.write "grafana" {
     }
   }
 }
+
+// Metrics: scrape both API copies on the internal network (Caddy never routes /metrics) and the
+// worker's process metrics come through the same registry on api*. Remote-write to Grafana Cloud.
+prometheus.scrape "api" {
+  targets         = [{ __address__ = "api1:4000", instance = "api1" }, { __address__ = "api2:4000", instance = "api2" }]
+  metrics_path    = "/metrics"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.grafana.receiver]
+}
+
+prometheus.remote_write "grafana" {
+  endpoint {
+    url = sys.env("GRAFANA_PROM_URL")
+    basic_auth {
+      username = sys.env("GRAFANA_PROM_USER")
+      password = sys.env("GRAFANA_CLOUD_TOKEN")
+    }
+  }
+}

@@ -18,7 +18,7 @@ export interface ResolveResult {
  * official feed (fixed, trusted hosts). Anything else is fetched through the SSRF-safe fetcher
  * and read for schema.org JobPosting data or embedded ATS boards.
  */
-export async function resolveLink(url: string, userId: string): Promise<ResolveResult> {
+export async function resolveLink(url: string, userId: string | null): Promise<ResolveResult> {
   const d = detectFromUrl(url);
   if (d.kind === "google_form") {
     throw new HttpError(422, "Google Forms can't be read automatically yet. Add it to your board as an external application instead.", "google_form");

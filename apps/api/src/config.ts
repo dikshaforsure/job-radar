@@ -32,6 +32,28 @@ const Env = z.object({
   EMAIL_FROM: z.string().default("Job Radar <alerts@example.com>"),
   SENTRY_DSN: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),
+  /** Inbound email (Cloudflare Email Worker → HMAC-signed POST). Address: u-<token>@INBOUND_EMAIL_DOMAIN */
+  INBOUND_EMAIL_DOMAIN: z.string().optional(),
+  INBOUND_EMAIL_SECRET: z.string().min(32).optional(),
+  /** Telegram bot (BotFather). The webhook secret is the X-Telegram-Bot-Api-Secret-Token value. */
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_BOT_USERNAME: z.string().optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** Optional licensed aggregator (Adzuna). Jobs from it are labelled "Partner". */
+  ADZUNA_APP_ID: z.string().optional(),
+  ADZUNA_APP_KEY: z.string().optional(),
+  /** Master key for BYOK envelope encryption (32 bytes base64, or a long secret). Unset = BYOK off. */
+  BYOK_MASTER_KEY: z.string().min(32).optional(),
+  /** Requests per 15 minutes per IP for the public eligibility checker. */
+  PUBLIC_CHECK_LIMIT: z.coerce.number().default(20),
+  /** Requests per IP per 15 min across /api. Raised only for local load tests. */
+  API_RATE_LIMIT: z.coerce.number().default(600),
+  /** Sign-in and sign-up attempts per IP per 15 min. */
+  AUTH_RATE_LIMIT: z.coerce.number().default(30),
+  // Behind Cloudflare Tunnel every request arrives from cloudflared, so the visitor's address is in this
+  // header (set it to cf-connecting-ip in production). Leave empty when the API is reachable directly:
+  // a client could otherwise forge its own address.
+  CLIENT_IP_HEADER: z.string().default(""),
   /** Hours a company board waits between fetches. */
   POLL_HOURS: z.coerce.number().default(1),
 });
