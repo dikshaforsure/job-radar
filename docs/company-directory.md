@@ -22,7 +22,7 @@ Re-running it is safe. Rows are upserted by slug, and a row goes to discovery on
 - **Who's hiring** (`/directory`, public): search and filters for city, role, sector, employer type and fresher hiring, with the careers link for each company and "N open on the radar" for tracked ones. Job portals from the spreadsheet are listed underneath as links only.
 
 ## Coverage (dev database, 17 Dec 2026)
-91 companies tracked through a public ATS feed and 10 through page data, with about 1,080 open India jobs between them. Most of the rest are careers pages with no public feed:
+125 companies tracked through a public feed (Greenhouse 32, Ashby 30, Keka 27, Workday 25, Lever 7, SmartRecruiters 3, Workable 1) and 10 through page data, with about 1,440 open India jobs between them. Most of the rest are careers pages with no public feed:
 - **Darwinbox** portals sit behind the vendor's sign-in app and have no public feed (even `robots.txt` redirects to SSO), so they stay link only.
 - **Oracle HCM, SuccessFactors, iCIMS, Phenom, Eightfold** have no public feed either.
 - Some sites refuse automated reads (HTTP 403), and some links in the sheet are dead (HTTP 404).
