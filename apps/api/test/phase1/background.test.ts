@@ -2,11 +2,12 @@ import "./env.js";
 import request from "supertest";
 import { sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { app, makeJob, uid, userWithProfile, type Agent } from "./helpers.js";
+import { app, makeJob, removeJobs, uid, userWithProfile, type Agent } from "./helpers.js";
 import { db, pool } from "../../src/db/client.js";
 import { purgeOldEmailBodies, sendDueReminders } from "../../src/services/background.js";
 
 afterAll(async () => {
+  await removeJobs();
   await pool.end();
 });
 

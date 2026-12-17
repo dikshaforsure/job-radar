@@ -4,7 +4,7 @@ export interface DetectedLink {
   board: BoardRef | null;
   /** Posting id within the board, when the URL points at one job. */
   postingId: string | null;
-  kind: "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "google_form" | "unknown";
+  kind: "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "keka" | "google_form" | "unknown";
 }
 
 /** Recognise well-known apply-link formats so a pasted link maps straight to an official feed. */
@@ -59,6 +59,11 @@ export function detectFromUrl(raw: string): DetectedLink {
       return { board: { ats: "workday", token: `${wd[1]}.${wd[2]}|${p[0]}` }, postingId: last?.match(/_([A-Za-z0-9-]+)$/)?.[1] ?? null, kind: "workday" };
     }
   }
+  const keka = host.match(/^([a-z0-9-]+)\.keka\.com$/);
+  if (keka && !KEKA_RESERVED.has(keka[1]!) && parts[0] === "careers") {
+    const id = parts[1] === "jobdetails" ? (parts[2]?.match(/^\d+$/)?.[0] ?? null) : null;
+    return { board: { ats: "keka", token: keka[1]! }, postingId: id, kind: "keka" };
+  }
   if ((host === "docs.google.com" && parts[0] === "forms") || host === "forms.gle") {
     return { board: null, postingId: null, kind: "google_form" };
   }
@@ -81,8 +86,12 @@ export function detectBoardsInHtml(html: string): BoardRef[] {
   for (const m of html.matchAll(/(?:jobs|careers)\.smartrecruiters\.com\/([a-z0-9_-]+)/gi)) add("smartrecruiters", m[1]);
   for (const m of html.matchAll(/([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([A-Za-z0-9_-]+)/g))
     if (m[3] !== "wday") add("workday", `${m[1]!.toLowerCase()}.${m[2]!.toLowerCase()}|${m[3]}`);
+  for (const m of html.matchAll(/([a-z0-9-]+)\.keka\.com\/careers/gi)) if (!KEKA_RESERVED.has(m[1]!.toLowerCase())) add("keka", m[1]!.toLowerCase());
   return [...refs.values()];
 }
+
+/** keka.com subdomains that are Keka's own, not a company's careers portal. */
+const KEKA_RESERVED = new Set(["www", "app", "cdn", "help", "blog", "developers", "api"]);
 
 /**
  * Career platforms we can recognise but not read through a public feed. They are labelled in the

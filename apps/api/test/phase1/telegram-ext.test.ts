@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import request from "supertest";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { app, makeJob, profile, userWithProfile, type Agent } from "./helpers.js";
+import { app, makeJob, removeJobs, profile, userWithProfile, type Agent } from "./helpers.js";
 import { db, pool } from "../../src/db/client.js";
 
 let asha: Agent;
@@ -13,6 +13,7 @@ beforeAll(async () => {
   ravi = await userWithProfile("Ravi");
 });
 afterAll(async () => {
+  await removeJobs();
   await pool.end();
 });
 

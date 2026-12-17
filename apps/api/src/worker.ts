@@ -6,6 +6,7 @@ import { logger } from "./lib/logger.js";
 import { pool } from "./db/client.js";
 import { aiExtractJob, companiesDue, ingestCompany } from "./services/jobs.js";
 import { sendDailyDigests } from "./services/digest.js";
+import { isEnabled } from "./lib/flags.js";
 import { processImportBatch } from "./services/careers.js";
 import { ingestAdzuna, purgeOldEmailBodies, sendDueReminders } from "./services/background.js";
 
@@ -80,6 +81,7 @@ await boss.work<{ jobId: string }>(Q.extract, { batchSize: 1, pollingIntervalSec
 });
 
 await boss.work(Q.digest, async () => {
+  if (!(await isEnabled("feature:digest"))) return logger.info("daily digest switched off");
   const r = await sendDailyDigests();
   logger.info(r, "daily digest");
 });

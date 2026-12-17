@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import request from "supertest";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { app, makeJob, uid, userWithProfile, type Agent } from "./helpers.js";
+import { app, makeJob, removeJobs, uid, userWithProfile, type Agent } from "./helpers.js";
 import { db, pool } from "../../src/db/client.js";
 import { applications } from "../../src/db/schema.js";
 
@@ -14,6 +14,7 @@ beforeAll(async () => {
   ravi = await userWithProfile("Ravi");
 });
 afterAll(async () => {
+  await removeJobs();
   await pool.end();
 });
 

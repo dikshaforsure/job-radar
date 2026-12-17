@@ -77,7 +77,7 @@ export const companies = pgTable(
   {
     id: serial("id").primaryKey(),
     name: text("name").notNull(),
-    ats: text("ats").$type<"greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "jsonld">().notNull(),
+    ats: text("ats").$type<"greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "keka" | "jsonld">().notNull(),
     /** Board token, or the careers page URL for `jsonld`. */
     token: text("token").notNull(),
     careersUrl: text("careers_url"),

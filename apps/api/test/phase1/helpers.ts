@@ -6,6 +6,7 @@ import { extractJobRules, type Profile } from "@jobradar/shared";
 import { createApp } from "../../src/app.js";
 import { db } from "../../src/db/client.js";
 import { jobs } from "../../src/db/schema.js";
+import { inArray } from "drizzle-orm";
 
 export const app = createApp();
 export const ORIGIN = "http://localhost:5173";
@@ -44,6 +45,12 @@ export const DESC = `We are hiring Software Engineers from the 2025 and 2026 bat
 Requirements: React, Node.js and SQL. B.Tech/B.E. in CSE or IT with minimum 7 CGPA.
 Nice to have: Docker.`;
 
+const made: string[] = [];
+/** Files share one database: leftover jobs push other files' jobs off the first feed page. */
+export const removeJobs = async () => {
+  if (made.length) await db.delete(jobs).where(inArray(jobs.id, made));
+};
+
 export async function makeJob(over: Partial<typeof jobs.$inferInsert> = {}) {
   const id = uid();
   const title = over.title ?? "Software Engineer, New Grad";
@@ -69,5 +76,6 @@ export async function makeJob(over: Partial<typeof jobs.$inferInsert> = {}) {
       ...over,
     })
     .returning();
+  made.push(row!.id);
   return row!;
 }

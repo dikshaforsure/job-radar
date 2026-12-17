@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { breakerStates } from "../ai/providers.js";
 import { PgBoss } from "pg-boss";
 import client from "prom-client";
 import { env } from "../config.js";
@@ -40,6 +41,7 @@ const aiCalls = gauge("ai_calls_today", "AI calls today (UTC), excluding cache h
 const aiCost = gauge("ai_cost_usd_today", "AI spend today (UTC) on the shared key, USD");
 const aiInvalid = gauge("ai_schema_invalid_today", "AI calls today whose output failed schema validation");
 const liveStreams = gauge("live_streams", "Open SSE streams on this API copy");
+const breakerOpen = gauge("ai_breaker_state", "AI provider circuit breaker: 0 closed, 1 half-open, 2 open", ["provider"]);
 const freshJobs = gauge("fresh_india_entry_jobs", "Open India entry-level tech jobs first seen in the last 7 days");
 
 async function collect() {
@@ -74,6 +76,7 @@ async function collect() {
     select count(*) as n from jobs where closed_at is null and not hidden and is_india and is_tech and is_entry and first_seen_at > now() - interval '7 days'`);
   freshJobs.set(Number(f.rows[0]?.n ?? 0));
   liveStreams.set(liveStreamCount());
+  for (const { name: provider, state } of breakerStates()) breakerOpen.set({ provider }, state === "open" ? 2 : state === "half_open" ? 1 : 0);
 }
 
 export async function metricsHandler(req: Request, res: Response) {

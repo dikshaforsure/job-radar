@@ -234,6 +234,44 @@ describe("fetchBoard network paths (fake fetch)", () => {
     expect(posts[0]).toMatchObject({ searchText: "India", limit: 20, offset: 0 });
   });
 
+  it("waits and retries when Workday rate-limits the search", async () => {
+    let calls = 0;
+    const f = fakeFetch([
+      [/\/jobs$/, () => (++calls === 1 ? new Response("", { status: 429 }) : json({ total: 0, jobPostings: [] }))],
+    ]);
+    const r = await fetchBoard({ ats: "workday", token: "acme.wd3|External" }, { fetchImpl: f, retryWaitMs: 1, paceMs: 0 });
+    expect(r.status).toBe("ok");
+    expect(calls).toBe(2);
+  });
+
+  it("reads a Keka careers portal from the list its own page loads", async () => {
+    const seen: string[] = [];
+    const f = (async (url: string | URL | Request) => {
+      seen.push(String(url));
+      return json([
+        { id: 149794, title: " Graduate Engineer Trainee ", description: "<p>2026 batch, B.Tech CSE</p>", departmentName: "Engineering", experience: "0 - 1", publishedOn: "2026-12-16T09:46:05Z", jobLocations: [{ name: "Pune", city: "Pune", countryName: "India" }, { name: "Remote", city: "Delhi", countryName: "India" }] },
+        { id: null, title: "broken" },
+      ]);
+    }) as typeof fetch;
+    const r = await fetchBoard({ ats: "keka", token: "wingify" }, { fetchImpl: f });
+    expect(seen).toEqual(["https://wingify.keka.com/careers/api/jobs/default/active"]);
+    expect(r.status).toBe("ok");
+    expect(r.postings).toHaveLength(1);
+    expect(r.postings[0]).toMatchObject({
+      source: "keka",
+      externalId: "149794",
+      title: "Graduate Engineer Trainee",
+      url: "https://wingify.keka.com/careers/jobdetails/149794",
+      locationText: "Pune, India; Remote, Delhi, India",
+      department: "Engineering",
+      postedAt: "2026-12-16T09:46:05Z",
+    });
+    expect(r.postings[0]!.descriptionText).toContain("2026 batch");
+    expect(r.postings[0]!.descriptionText).toContain("Experience: 0 - 1 years");
+    expect((await fetchBoard({ ats: "keka", token: "Bad Token" }, { fetchImpl: f })).status).toBe("error");
+    expect((await fetchBoard({ ats: "keka", token: "nobody" }, { fetchImpl: (async () => json({ error: "x" })) as typeof fetch })).status).toBe("not_found");
+  });
+
   it("maps Workday 422 to not_found and a bad token to error", async () => {
     expect((await fetchBoard({ ats: "workday", token: "acme.wd3|External" }, { fetchImpl: fakeFetch([[/\/jobs$/, () => new Response("", { status: 422 })]]) })).status).toBe("not_found");
     expect((await fetchBoard({ ats: "workday", token: "nope" }, { fetchImpl: fakeFetch([]) })).status).toBe("error");
@@ -266,5 +304,13 @@ describe("fetchBoard network paths (fake fetch)", () => {
     expect(boardApiUrl({ ats: "workable", token: "acme" })).toContain("apply.workable.com");
     expect(boardApiUrl({ ats: "smartrecruiters", token: "Acme" })).toContain("api.smartrecruiters.com");
     expect(boardApiUrl({ ats: "workday", token: "acme.wd3|External" })).toBe("https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/External/jobs");
+  });
+});
+
+describe("Keka detection", () => {
+  it("finds a Keka portal in a URL or a careers page, but not Keka's own site", () => {
+    expect(detectFromUrl("https://cropinhrms.keka.com/careers/jobdetails/1234")).toMatchObject({ board: { ats: "keka", token: "cropinhrms" }, postingId: "1234", kind: "keka" });
+    expect(detectFromUrl("https://www.keka.com/careers").board).toBeNull();
+    expect(detectBoardsInHtml('<script src="https://signzy.keka.com/careers/api/embedjobs/js/abc"></script><a href="https://www.keka.com/careers">x</a>')).toEqual([{ ats: "keka", token: "signzy" }]);
   });
 });

@@ -1,7 +1,7 @@
 import { ADMIN2_EMAIL } from "./env.js";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { app, DESC, makeJob, signUp, uid } from "./helpers.js";
+import { app, DESC, makeJob, removeJobs, signUp, uid } from "./helpers.js";
 import { pool } from "../../src/db/client.js";
 
 const tag = `Pub${uid()}`;
@@ -18,6 +18,7 @@ beforeAll(async () => {
   await mk("nontech", { isTech: false });
 });
 afterAll(async () => {
+  await removeJobs();
   await pool.end();
 });
 

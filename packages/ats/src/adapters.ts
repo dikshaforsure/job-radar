@@ -283,14 +283,26 @@ export function normalizeWorkday(token: string, list: WdListItem[], details: Map
   });
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Workday rate-limits bursts (HTTP 429): wait and try again twice, more slowly each time. */
+async function politely<T extends { status: number }>(call: () => Promise<T>, waitMs = 3000): Promise<T> {
+  let res = await call();
+  for (let i = 1; i <= 2 && res.status === 429; i++) {
+    await sleep(waitMs * i);
+    res = await call();
+  }
+  return res;
+}
+
 /** Search the site for India roles (Workday search matches locations), then read details for the likely India ones. */
-async function fetchWorkday(ref: BoardRef, opts: { fetchImpl?: typeof fetch }): Promise<FetchResult> {
+async function fetchWorkday(ref: BoardRef, opts: { fetchImpl?: typeof fetch; paceMs?: number; retryWaitMs?: number }): Promise<FetchResult> {
   const t = parseWorkdayToken(ref.token);
   if (!t) return { status: "error", postings: [], etag: null, error: "bad workday token" };
   const base = `https://${t.host}/wday/cxs/${t.tenant}/${t.site}`;
   const list: WdListItem[] = [];
   for (let page = 0; page < WD_MAX_PAGES; page++) {
-    const res = await postJson<{ total?: number; jobPostings?: WdListItem[] }>(`${base}/jobs`, { appliedFacets: {}, limit: WD_PAGE, offset: page * WD_PAGE, searchText: "India" }, opts);
+    const res = await politely(() => postJson<{ total?: number; jobPostings?: WdListItem[] }>(`${base}/jobs`, { appliedFacets: {}, limit: WD_PAGE, offset: page * WD_PAGE, searchText: "India" }, opts), opts.retryWaitMs);
     if (res.status === 404 || res.status === 422) return { status: "not_found", postings: [], etag: null };
     if (!res.data) return { status: "error", postings: [], etag: null, error: `HTTP ${res.status}` };
     list.push(...(res.data.jobPostings ?? []));
@@ -298,11 +310,55 @@ async function fetchWorkday(ref: BoardRef, opts: { fetchImpl?: typeof fetch }): 
   }
   const details = new Map<string, WdDetail>();
   for (const j of list.filter((x) => INDIA_HINT.test(x.locationsText ?? "") || /locations/i.test(x.locationsText ?? "")).slice(0, WD_DETAIL_LIMIT)) {
-    const d = await getJson<WdDetail>(`${base}${j.externalPath}`, opts).catch(() => null);
+    const d = await politely(() => getJson<WdDetail>(`${base}${j.externalPath}`, opts), opts.retryWaitMs).catch(() => null);
+    if (d?.status === 429) break; // still limited: keep what we have and come back on the next poll
     if (d?.data) details.set(j.externalPath, d.data);
+    if (opts.paceMs !== 0) await sleep(opts.paceMs ?? 150);
   }
   // Only postings we could read in full: a title alone can't be checked for eligibility.
   return { status: "ok", postings: normalizeWorkday(ref.token, list.filter((j) => details.has(j.externalPath)), details), etag: null };
+}
+
+// ---------- Keka: the JSON the company's own {sub}.keka.com/careers page loads ----------
+// robots.txt on every Keka portal allows /careers; the list carries full descriptions, so one request per poll.
+interface KekaJob {
+  id: number | string;
+  title: string;
+  description?: string;
+  departmentName?: string | null;
+  jobLocations?: { name?: string | null; city?: string | null; state?: string | null; countryName?: string | null }[];
+  experience?: string | null;
+  publishedOn?: string | null;
+}
+
+const KEKA_TOKEN = /^[a-z0-9-]{1,63}$/;
+
+export function normalizeKeka(token: string, data: KekaJob[]): NormalizedPosting[] {
+  return data
+    .filter((j) => j && j.id != null && j.title)
+    .map((j) => {
+      const places = (j.jobLocations ?? []).map((l) => {
+        const city = l.city || l.name || "";
+        const remote = /remote/i.test(l.name ?? "") ? "Remote" : "";
+        return [remote, city, l.countryName].filter(Boolean).join(", ");
+      });
+      const url = `https://${token}.keka.com/careers/jobdetails/${encodeURIComponent(String(j.id))}`;
+      const exp = j.experience ? `\n\nExperience: ${j.experience} years` : "";
+      return {
+        source: "keka" as const,
+        externalId: String(j.id),
+        title: j.title.trim(),
+        url,
+        applyUrl: url,
+        locationText: [...new Set(places)].join("; "),
+        department: j.departmentName || null,
+        deadline: null,
+        employmentType: null,
+        postedAt: j.publishedOn ?? null,
+        descriptionText: htmlToText(j.description ?? "") + exp,
+        companyName: null,
+      };
+    });
 }
 
 export function boardApiUrl(ref: BoardRef): string {
@@ -318,6 +374,8 @@ export function boardApiUrl(ref: BoardRef): string {
       return `https://apply.workable.com/api/v1/widget/accounts/${t}?details=true`;
     case "smartrecruiters":
       return `https://api.smartrecruiters.com/v1/companies/${t}/postings?limit=100`;
+    case "keka":
+      return KEKA_TOKEN.test(ref.token) ? `https://${ref.token}.keka.com/careers/api/jobs/default/active` : "";
     case "workday": {
       const w = parseWorkdayToken(ref.token);
       return w ? `https://${w.host}/wday/cxs/${w.tenant}/${w.site}/jobs` : "";
@@ -326,16 +384,21 @@ export function boardApiUrl(ref: BoardRef): string {
 }
 
 /** Fetch every open posting on one company's board. */
-export async function fetchBoard(ref: BoardRef, opts: { etag?: string | null; fetchImpl?: typeof fetch } = {}): Promise<FetchResult> {
+export async function fetchBoard(ref: BoardRef, opts: { etag?: string | null; fetchImpl?: typeof fetch; paceMs?: number; retryWaitMs?: number } = {}): Promise<FetchResult> {
   try {
     if (ref.ats === "smartrecruiters") return await fetchSmartRecruiters(ref, opts);
     if (ref.ats === "workday") return await fetchWorkday(ref, opts);
+    if (ref.ats === "keka" && !KEKA_TOKEN.test(ref.token)) return { status: "error", postings: [], etag: null, error: "bad keka token" };
     const res = await getJson<unknown>(boardApiUrl(ref), opts);
     if (res.status === 304) return { status: "not_modified", postings: [], etag: res.etag };
     if (res.status === 404) return { status: "not_found", postings: [], etag: null };
     if (!res.data) return { status: "error", postings: [], etag: null, error: `HTTP ${res.status}` };
+    // An unknown Keka subdomain answers with an HTML page, not a list.
+    if (ref.ats === "keka" && !Array.isArray(res.data)) return { status: "not_found", postings: [], etag: null };
     const postings =
-      ref.ats === "greenhouse"
+      ref.ats === "keka"
+        ? normalizeKeka(ref.token, res.data as KekaJob[])
+        : ref.ats === "greenhouse"
         ? normalizeGreenhouse(ref.token, res.data as { jobs?: GhJob[] })
         : ref.ats === "lever"
           ? normalizeLever(ref.token, res.data as LeverJob[])

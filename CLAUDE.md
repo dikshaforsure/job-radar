@@ -28,11 +28,13 @@ The full plan is in `docs/PLAN.md`. Design decisions go in `docs/adr/`.
 - Metrics: `GET /metrics` (Prometheus; refused when proxy headers are present, so only reachable inside the server).
 - Optional own AI keys need `BYOK_MASTER_KEY` (≥ 32 chars) in `.env`; without it the feature is hidden.
 - Day-1 supply check: `pnpm supply-check` (results and next sources: `docs/supply-check.md`)
+- Company directory (800 employers from the curated sheet): `pnpm db:import-directory` (reads `.data/imports/*.json`; see `docs/company-directory.md`)
+- On Windows, stopping a background `npx tsx src/worker.ts` shell leaves its node child running: find and stop the old `worker.ts` node processes before starting a new worker.
 - Seed company boards: `pnpm db:seed` · Re-run extraction rules over stored jobs after changing `packages/shared` rules: `pnpm db:reclassify`
 
 ## Layout
 - `packages/shared`: Zod schemas, skill taxonomy, India location gazetteer, rule-based JD extraction, eligibility engine, scoring, application status flags.
-- `packages/ats`: Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Workday adapters; JSON-LD `JobPosting` parser; ATS and platform detection from URLs and pages.
+- `packages/ats`: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday and Keka adapters; JSON-LD `JobPosting` parser; ATS and platform detection from URLs and pages.
 - `packages/style`: deterministic resume, answers and outreach drafts; writing lint; fact-lock (ADR 0005).
 - `apps/api`: Express 5 API + pg-boss worker. Uses Drizzle (node-postgres), Better Auth and Gemini through `runAiTask`.
 - `apps/web`: React + Vite + Tailwind; installable PWA and Android share target (`public/manifest.webmanifest`, `public/sw.js`).

@@ -13,8 +13,30 @@ import { feedStats } from "../services/feed.js";
 import { addCompany } from "../services/jobs.js";
 import { createImport, readSheet } from "../services/careers.js";
 import { clearPublicCache } from "./integrations.js";
+import { FLAGS, listFlags, setFlag, type FlagKey } from "../lib/flags.js";
+import { breakerStates } from "../ai/providers.js";
 
 export const adminRouter = Router();
+
+/** Feature flags and kill switches. */
+adminRouter.get(
+  "/flags",
+  handler(async (_req, res) => {
+    res.json({ items: await listFlags(), breakers: breakerStates() });
+  }),
+);
+
+const FlagBody = z.object({ enabled: z.boolean(), rollout: z.number().int().min(0).max(100).default(100), note: z.string().trim().max(200).nullish() });
+adminRouter.put(
+  "/flags/:key",
+  handler(async (req, res) => {
+    const key = String(req.params.key);
+    if (!(key in FLAGS)) throw new HttpError(404, "No such flag.");
+    const b = parse(FlagBody, req.body);
+    await setFlag(key as FlagKey, b.enabled, b.rollout, (req as AuthedRequest).userEmail, b.note ?? "");
+    res.json({ items: await listFlags() });
+  }),
+);
 
 /** Supply health: the north-star input is fresh, open, India, tech, entry-level jobs. */
 adminRouter.get(

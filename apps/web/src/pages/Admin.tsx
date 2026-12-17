@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { cx } from "../components/ui";
-import { DeadLettersTab, DrivesTab, ImportsTab, ScamTab, TelegramTab } from "./AdminTabs";
+import { DeadLettersTab, DrivesTab, ImportsTab, ScamTab, SwitchesTab, TelegramTab } from "./AdminTabs";
 import { Empty, Notice, PageTitle, Panel, Skeleton } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 
@@ -87,6 +87,7 @@ const TABS = [
   { key: "telegram", label: "Telegram", el: <TelegramTab /> },
   { key: "scam", label: "Scam review", el: <ScamTab /> },
   { key: "failed", label: "Failed jobs", el: <DeadLettersTab /> },
+  { key: "switches", label: "Switches", el: <SwitchesTab /> },
 ] as const;
 
 export function AdminPage() {

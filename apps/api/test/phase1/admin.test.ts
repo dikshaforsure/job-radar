@@ -2,7 +2,7 @@ import { ADMIN_EMAIL } from "./env.js";
 import request from "supertest";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { app, makeJob, signUp, uid, userWithProfile, type Agent } from "./helpers.js";
+import { app, makeJob, removeJobs, signUp, uid, userWithProfile, type Agent } from "./helpers.js";
 import { db, pool } from "../../src/db/client.js";
 import { jobs } from "../../src/db/schema.js";
 
@@ -13,6 +13,7 @@ beforeAll(async () => {
   user = await userWithProfile();
 });
 afterAll(async () => {
+  await removeJobs();
   await pool.end();
 });
 

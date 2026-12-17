@@ -468,3 +468,97 @@ export function DeadLettersTab() {
     </div>
   );
 }
+
+// ---------------------------------------------------------------- switches
+interface Flag {
+  key: string;
+  label: string;
+  group: string;
+  enabled: boolean;
+  rollout: number;
+  killedByEnv: boolean;
+}
+interface FlagsResponse {
+  items: Flag[];
+  breakers: { name: string; state: "closed" | "open" | "half_open" }[];
+}
+const BREAKER_WORD = { closed: "Working", half_open: "Testing one call", open: "Paused after errors" } as const;
+
+/** Turn features off without a deploy. A switch set in the server's KILL_SWITCHES wins over this page. */
+export function SwitchesTab() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin-flags"], queryFn: () => api<FlagsResponse>("/admin/flags"), refetchInterval: 30_000 });
+  const save = useMutation({
+    mutationFn: (f: Pick<Flag, "key" | "enabled" | "rollout">) => api<FlagsResponse>(`/admin/flags/${encodeURIComponent(f.key)}`, { method: "PUT", json: { enabled: f.enabled, rollout: f.rollout } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-flags"] }),
+  });
+  if (q.isPending) return <Skeleton className="h-40 w-full" />;
+  if (q.isError) return <Notice tone="fail">{q.error.message}</Notice>;
+  const groups = new Map<string, Flag[]>();
+  for (const f of q.data.items) groups.set(f.group, [...(groups.get(f.group) ?? []), f]);
+  return (
+    <div className="space-y-6">
+      <p className="max-w-[62ch] text-sm text-inland-700">Changes reach every server within 30 seconds. A feature turned off in the server's settings stays off whatever this page says.</p>
+      {save.isError && <Notice tone="fail">{save.error.message}</Notice>}
+      {q.data.breakers.length > 0 && (
+        <section aria-labelledby="ai-providers-h">
+          <h2 id="ai-providers-h" className="text-[15px] font-bold text-ink">
+            AI providers
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {q.data.breakers.map((b) => (
+              <li key={b.name}>
+                <Tag tone={b.state === "closed" ? "pass" : b.state === "open" ? "fail" : undefined}>
+                  {b.name}: {BREAKER_WORD[b.state]}
+                </Tag>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {[...groups].map(([group, flags]) => (
+        <section key={group} aria-labelledby={`flags-${group}`}>
+          <h2 id={`flags-${group}`} className="text-[15px] font-bold text-ink">
+            {group}
+          </h2>
+          <ul className="mt-2 divide-y divide-inland-200 rounded-[var(--radius-card)] border border-inland-200 bg-inland-0">
+            {flags.map((f) => (
+              <li key={f.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <label className="flex min-w-0 flex-1 basis-56 cursor-pointer items-center gap-3">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="size-4 accent-[var(--color-ink)]"
+                    checked={f.enabled}
+                    disabled={save.isPending}
+                    onChange={(e) => save.mutate({ key: f.key, enabled: e.target.checked, rollout: f.rollout })}
+                  />
+                  <span>
+                    <span className="font-semibold text-ink">{f.label}</span>
+                    <span className="block text-[13px] text-inland-500">{f.key}</span>
+                  </span>
+                </label>
+                {f.killedByEnv && <Tag tone="fail">Off in server settings</Tag>}
+                <label className="flex items-center gap-2 text-sm text-inland-700">
+                  Share of users
+                  <select
+                    className="h-8 rounded-[var(--radius-control)] border border-inland-300 bg-inland-0 px-2 text-sm"
+                    value={f.rollout}
+                    disabled={!f.enabled || save.isPending}
+                    onChange={(e) => save.mutate({ key: f.key, enabled: f.enabled, rollout: Number(e.target.value) })}
+                  >
+                    {[100, 50, 20, 5, 0].map((n) => (
+                      <option key={n} value={n}>
+                        {n}%
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

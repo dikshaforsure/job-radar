@@ -170,7 +170,7 @@ async function trackBoard(ref: BoardRef, name: string | null, addedBy: string | 
  * schema.org JobPosting data, or (one hop) the site's own careers link. Unknown platforms are
  * labelled so the admin can see what's left to support.
  */
-const PUBLIC_ATS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters"]);
+const PUBLIC_ATS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "keka"]);
 
 export async function discoverCareerPage(url: string, companyName: string | null, addedBy: string | null, depth = 0, hint: { ats?: string | null } = {}): Promise<DiscoveryResult> {
   const d = detectFromUrl(url);

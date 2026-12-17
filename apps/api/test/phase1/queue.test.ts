@@ -2,7 +2,7 @@ import "./env.js";
 import request from "supertest";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { app, makeJob, signUp, userWithProfile, type Agent } from "./helpers.js";
+import { app, makeJob, removeJobs, signUp, userWithProfile, type Agent } from "./helpers.js";
 import { db, pool } from "../../src/db/client.js";
 import { applications } from "../../src/db/schema.js";
 
@@ -15,6 +15,7 @@ beforeAll(async () => {
   jobId = (await makeJob()).id;
 });
 afterAll(async () => {
+  await removeJobs();
   await pool.end();
 });
 

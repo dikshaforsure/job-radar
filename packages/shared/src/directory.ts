@@ -139,9 +139,9 @@ export function pollMinutesFor(jobVolume: number | null | undefined): number {
 export const cleanText = (s: string | null | undefined) => (s == null ? null : s.replace(/�/g, "–").replace(/\s+/g, " ").trim() || null);
 
 /** ATS named in free text such as "Direct Portal (Greenhouse)". */
-export function atsHint(text: string | null | undefined): "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | null {
+export function atsHint(text: string | null | undefined): "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "workday" | "keka" | null {
   const t = (text ?? "").toLowerCase();
-  for (const a of ["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "workday"] as const) if (t.includes(a)) return a;
+  for (const a of ["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "workday", "keka"] as const) if (t.includes(a)) return a;
   return null;
 }
 

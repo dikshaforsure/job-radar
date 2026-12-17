@@ -2,7 +2,7 @@
 
 What Phase 2 adds on top of Phase 1, and the decisions behind it. The plan is in `PLAN.md` (section "Phase 2"). Decisions: ADRs 0009 to 0012.
 
-**Status:** done, Dec 2026. Not yet done: Groq fallback and model routing by eval score, OpenTelemetry traces, PostHog feature flags, WAL-G backups. They need production accounts and are tracked in `PLAN.md`.
+**Status:** done, Dec 2026. Added since: the company directory (ADR 0013, `docs/company-directory.md`), the Keka adapter, Groq fallback with per-task model routes and circuit breakers, and feature switches (ADR 0014). Not yet done: model order chosen by eval score, OpenTelemetry traces, WAL-G backups. They need production accounts and are tracked in `PLAN.md`.
 
 ## Features
 | Feature | Where | Decision |

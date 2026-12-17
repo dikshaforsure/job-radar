@@ -17,6 +17,7 @@ import { directoryPublicRouter, directoryRouter } from "./routes/directory.js";
 import { eventsHandler } from "./services/live.js";
 import { httpMetrics, metricsHandler } from "./services/metrics.js";
 import { answersRouter, connectionsRouter, drivesRouter, queueRouter, remindersRouter, resumesRouter } from "./routes/apply.js";
+import { flagGate } from "./lib/flags.js";
 import { extRouter, inboundRouter, publicRouter, resumeLinkHandler, telegramRouter } from "./routes/integrations.js";
 import { aiAvailable, env } from "./config.js";
 
@@ -67,8 +68,8 @@ export function createApp() {
   app.all("/api/auth/*splat", toNodeHandler(auth));
 
   // Signed or token-authenticated integrations read their own bodies (raw for HMAC).
-  app.use("/api/inbound", inboundRouter);
-  app.use("/api/telegram", telegramRouter);
+  app.use("/api/inbound", flagGate("feature:inbound_email"), inboundRouter);
+  app.use("/api/telegram", flagGate("feature:telegram"), telegramRouter);
   app.use("/api/ext", extRouter);
   app.use("/api/public", publicRouter);
   app.use("/api/public", phase2PublicRouter);
@@ -87,7 +88,7 @@ export function createApp() {
   app.use("/api/reminders", requireUser, remindersRouter);
   app.use("/api/drives", requireUser, drivesRouter);
   app.use("/api/account", requireUser, accountRouter);
-  app.use("/api/referrals", requireUser, referralsRouter);
+  app.use("/api/referrals", requireUser, flagGate("feature:referrals"), referralsRouter);
   app.use("/api/directory", requireUser, directoryRouter);
   app.use("/api/events", requireUser, eventsHandler);
   app.use("/api/admin", requireUser, requireAdmin, adminRouter);

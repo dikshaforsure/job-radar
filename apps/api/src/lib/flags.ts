@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
 import { env } from "../config.js";
 import { db } from "../db/client.js";
 import { featureFlags } from "../db/schema.js";
@@ -12,12 +13,10 @@ export const FLAGS = {
   "ai:extract_resume": { default: true, label: "AI resume reading", group: "AI" },
   "ai:extract_jd": { default: true, label: "AI job description reading", group: "AI" },
   "ai:fit_check": { default: true, label: "AI fit check", group: "AI" },
-  "feature:semantic_match": { default: true, label: "Semantic skill matching (embeddings)", group: "Matching" },
   "feature:digest": { default: true, label: "Email digests", group: "Notifications" },
   "feature:telegram": { default: true, label: "Telegram bot", group: "Integrations" },
   "feature:inbound_email": { default: true, label: "Inbound email tracking", group: "Integrations" },
   "feature:referrals": { default: true, label: "Alumni referrals", group: "Community" },
-  "feature:aggregators": { default: true, label: "Partner job APIs (Adzuna, Jooble)", group: "Sources" },
 } as const satisfies Record<string, { default: boolean; label: string; group: string }>;
 export type FlagKey = keyof typeof FLAGS;
 
@@ -63,6 +62,26 @@ export async function aiTaskEnabled(task: string): Promise<boolean> {
   const key = `ai:${task}`;
   if (key in FLAGS) return isEnabled(key as FlagKey);
   return !killed(key);
+}
+
+/** Express middleware: answer 503 while a feature is switched off. */
+export function flagGate(key: FlagKey) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (await isEnabled(key, (req as Request & { userId?: string }).userId)) return next();
+      res.status(503).json({ error: "This feature is switched off for now. Try again later." });
+    } catch (e) {
+      next(e);
+    }
+  };
+}
+
+export async function setFlag(key: FlagKey, enabled: boolean, rollout: number, updatedBy: string | null, note = "") {
+  await db
+    .insert(featureFlags)
+    .values({ key, enabled, rollout, updatedBy, note })
+    .onConflictDoUpdate({ target: featureFlags.key, set: { enabled, rollout, updatedBy, note, updatedAt: new Date() } });
+  clearFlagCache();
 }
 
 export async function listFlags() {
