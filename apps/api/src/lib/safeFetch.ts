@@ -9,6 +9,8 @@ import { USER_AGENT } from "@jobradar/ats";
  * socket actually connects to (checked inside the DNS lookup, so DNS rebinding can't slip past).
  */
 
+import { blockedSite } from "@jobradar/shared";
+
 export class UnsafeUrlError extends Error {}
 
 export function isPublicIp(ip: string): boolean {
@@ -41,6 +43,9 @@ export function assertSafeUrl(raw: string): URL {
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new UnsafeUrlError("Only http and https links are supported.");
   if (u.username || u.password) throw new UnsafeUrlError("Links with credentials aren't allowed.");
+  // Checked on every redirect hop too, so a link that bounces into LinkedIn or Naukri is still refused.
+  const block = blockedSite(u.toString());
+  if (block) throw new UnsafeUrlError(block.reason);
   const port = u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80;
   if (port !== 80 && port !== 443) throw new UnsafeUrlError("Only standard web ports are allowed.");
   const host = u.hostname.replace(/^\[|\]$/g, "");

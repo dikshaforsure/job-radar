@@ -2,11 +2,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Bookmark, BookmarkCheck, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { DirectoryRow } from "../components/DirectoryRow";
 import { Postmark } from "../components/Postmark";
 import { Button, CHECK_STYLE, Empty, Input, Notice, PageTitle, Select, Skeleton, Tag, cx, linkButton, type CheckState } from "../components/ui";
 import { api } from "../lib/api";
 import { levelLabel, payLabel, placeLabel } from "../lib/format";
-import type { Drive, FeedItem, FeedResponse } from "../lib/types";
+import { EMPLOYER_TYPE_LABEL } from "../lib/directory";
+import type { DirectorySuggestion, Drive, FeedItem, FeedResponse } from "../lib/types";
 
 type Strip = { batch: CheckState; education: CheckState; skills: CheckState; skillsMatched: number; skillsTotal: number };
 type Item = FeedItem & { strip: Strip };
@@ -79,7 +81,10 @@ function JobRow({ job, onSave, onDismiss }: { job: Item; onSave: (saved: boolean
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
             <EligibilityStrip strip={job.strip} />
-            <span className="text-[13px] text-inland-500">{levelLabel(job.level)}</span>
+            <span className="text-[13px] text-inland-500">
+              {levelLabel(job.level)}
+              {job.employerType && job.employerType !== "other" ? ` · ${EMPLOYER_TYPE_LABEL[job.employerType]}` : ""}
+            </span>
           </div>
           {mismatch ? (
             <p className="mt-2 text-sm text-fail">{job.blockers[0]}</p>
@@ -129,6 +134,47 @@ function JobRow({ job, onSave, onDismiss }: { job: Item; onSave: (saved: boolean
   );
 }
 
+/**
+ * Companies from the directory that hire for this student's roles and cities. Shown in full when the
+ * feed is thin; otherwise folded to a few names, since jobs come first.
+ */
+function HiringForYou({ thin }: { thin: boolean }) {
+  const q = useQuery({ queryKey: ["directory-suggestions"], queryFn: () => api<{ items: DirectorySuggestion[] }>("/directory/suggestions"), staleTime: 30 * 60_000 });
+  const [open, setOpen] = useState(false);
+  const items = q.data?.items ?? [];
+  if (!items.length) return null;
+  const shown = thin || open ? items.slice(0, 8) : [];
+  return (
+    <section aria-labelledby="hiring-h" className={cx("rounded-[var(--radius-card)] border border-inland-200 bg-inland-0", thin ? "mt-6" : "mb-4")}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-3">
+        <h2 id="hiring-h" className="text-[15px] font-bold text-ink">
+          Companies hiring for you
+        </h2>
+        {!thin && !open && <p className="min-w-0 flex-1 truncate text-sm text-inland-600">{items.slice(0, 4).map((i) => i.name).join(", ")} and more</p>}
+        <div className="ml-auto flex gap-3 text-sm">
+          {!thin && (
+            <button type="button" className="font-medium text-ink underline underline-offset-2" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="hiring-list">
+              {open ? "Hide" : "Show"}
+            </button>
+          )}
+          <Link to="/directory" className="font-medium">
+            All companies
+          </Link>
+        </div>
+      </div>
+      {shown.length > 0 ? (
+        <ul id="hiring-list" className="mt-1 divide-y divide-inland-200">
+          {shown.map((c) => (
+            <DirectoryRow key={c.slug} c={c} reasons={c.match.reasons} />
+          ))}
+        </ul>
+      ) : (
+        <div className="h-3" />
+      )}
+    </section>
+  );
+}
+
 /** Mass fresher programs with a registration window. Only shown while registration is open or upcoming. */
 function DrivesStrip() {
   const q = useQuery({ queryKey: ["drives"], queryFn: () => api<{ items: Drive[] }>("/drives"), staleTime: 10 * 60_000 });
@@ -166,6 +212,7 @@ export function FeedPage() {
     bucket,
     jobType: params.get("jobType") ?? "",
     mode: params.get("mode") ?? "",
+    employerType: params.get("employerType") ?? "",
     eligibleOnly: params.get("eligibleOnly") === "1",
     freshOnly: params.get("freshOnly") === "1",
     q: params.get("q") ?? "",
@@ -184,6 +231,7 @@ export function FeedPage() {
       const s = new URLSearchParams({ bucket, page: String(pageParam) });
       if (filters.jobType) s.set("jobType", filters.jobType);
       if (filters.mode) s.set("mode", filters.mode);
+      if (filters.employerType) s.set("employerType", filters.employerType);
       if (filters.eligibleOnly) s.set("eligibleOnly", "true");
       if (filters.freshOnly) s.set("freshOnly", "true");
       if (filters.q) s.set("q", filters.q);
@@ -209,7 +257,7 @@ export function FeedPage() {
 
   const counts = query.data?.pages[0]?.counts;
   const items = (query.data?.pages.flatMap((p) => p.items) ?? []) as Item[];
-  const activeFilters = [filters.jobType, filters.mode, filters.eligibleOnly, filters.freshOnly].filter(Boolean).length;
+  const activeFilters = [filters.jobType, filters.mode, filters.employerType, filters.eligibleOnly, filters.freshOnly].filter(Boolean).length;
   const filtered = activeFilters > 0 || Boolean(filters.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -222,6 +270,7 @@ export function FeedPage() {
     <>
       <PageTitle sub="India roles for freshers from official company boards, ranked for your profile.">Your jobs</PageTitle>
       <DrivesStrip />
+      {!query.isPending && items.length >= 5 && <HiringForYou thin={false} />}
 
       <div className="sticky top-14 z-20 -mx-4 mb-4 border-b border-inland-200 bg-inland-50/95 px-4 pb-3 pt-1 backdrop-blur-sm">
         <div role="tablist" aria-label="Match buckets" className="flex gap-1 overflow-x-auto">
@@ -266,6 +315,16 @@ export function FeedPage() {
             <option value="onsite">On-site</option>
             <option value="hybrid">Hybrid</option>
             <option value="remote">Remote</option>
+          </Select>
+          <Select aria-label="Employer type" value={filters.employerType} onChange={(e) => set("employerType", e.target.value || null)} className="h-9 w-auto text-sm">
+            <option value="">Any employer</option>
+            {Object.entries(EMPLOYER_TYPE_LABEL)
+              .filter(([k]) => k !== "other")
+              .map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
           </Select>
           {(
             [
@@ -346,6 +405,7 @@ export function FeedPage() {
           )}
         </>
       )}
+      {!query.isPending && !query.isError && items.length < 5 && <HiringForYou thin />}
     </>
   );
 }

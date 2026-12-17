@@ -1,11 +1,13 @@
 import { sql, eq, inArray } from "drizzle-orm";
 import readXlsxFile from "read-excel-file/node";
+import { boardTokenGuesses } from "@jobradar/shared";
 import { detectBoardsInHtml, detectFromUrl, detectPlatformLabel, fetchBoard, findCareerLinks, parseJsonLdJobs, type BoardRef } from "@jobradar/ats";
 import { db } from "../db/client.js";
-import { careerImportRows, careerImports, type ImportRowStatus } from "../db/schema.js";
+import { careerImportRows, careerImports, companyDirectory, type ImportRowStatus } from "../db/schema.js";
 import { HttpError } from "../lib/http.js";
 import { logger } from "../lib/logger.js";
 import { safeFetchText, UnsafeUrlError } from "../lib/safeFetch.js";
+import { syncDirectory } from "./directory.js";
 import { addCompany, upsertPostings } from "./jobs.js";
 
 // ---------------------------------------------------------------- parsing the sheet
@@ -168,7 +170,9 @@ async function trackBoard(ref: BoardRef, name: string | null, addedBy: string | 
  * schema.org JobPosting data, or (one hop) the site's own careers link. Unknown platforms are
  * labelled so the admin can see what's left to support.
  */
-export async function discoverCareerPage(url: string, companyName: string | null, addedBy: string | null, depth = 0): Promise<DiscoveryResult> {
+const PUBLIC_ATS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters"]);
+
+export async function discoverCareerPage(url: string, companyName: string | null, addedBy: string | null, depth = 0, hint: { ats?: string | null } = {}): Promise<DiscoveryResult> {
   const d = detectFromUrl(url);
   if (d.board) {
     const t = await trackBoard(d.board, companyName, addedBy, url);
@@ -209,6 +213,18 @@ export async function discoverCareerPage(url: string, companyName: string | null
       if (r.platform && !platform) return { ...r, message: `${r.message} (via ${link})` };
     }
   }
+  // The page names a public ATS but loads it by script (or the directory says which ATS): try the
+  // company's likely board names on that ATS. Only then, so a guess can't attach another firm's board.
+  const scriptAts = /greenhouse\.io/i.test(page.body) ? "greenhouse" : /jobs\.lever\.co/i.test(page.body) ? "lever" : /ashbyhq\.com/i.test(page.body) ? "ashby" : null;
+  const guessAts = (hint.ats ?? scriptAts ?? (platform && PUBLIC_ATS.has(platform) ? platform : null)) as BoardRef["ats"] | null;
+  if (depth === 0 && guessAts && companyName) {
+    for (const token of boardTokenGuesses(companyName, new URL(page.finalUrl).hostname)) {
+      const ref = guessAts === "workday" ? null : ({ ats: guessAts, token } as BoardRef);
+      if (!ref) break;
+      const t = await trackBoard(ref, companyName, addedBy, url);
+      if (t && t.jobs > 0) return { status: "tracked", platform: guessAts, companyId: t.company.id, jobsFound: t.jobs, message: `Found ${companyName}'s ${guessAts} board "${token}".` };
+    }
+  }
   if (platform) return { status: "unsupported", platform, companyId: null, jobsFound: 0, message: `Runs on ${platform}, which has no public job feed we can read yet.` };
   return { status: "no_jobs", platform: null, companyId: null, jobsFound: 0, message: "No job board or structured job data was found on this page." };
 }
@@ -235,13 +251,19 @@ export async function processImportBatch(limit = 8): Promise<number> {
     const imps = await db.select({ id: careerImports.id, createdBy: careerImports.createdBy }).from(careerImports).where(inArray(careerImports.id, [...new Set(rows.map((r) => r.import_id))]));
     for (const i of imps) creators.set(i.id, i.createdBy);
   }
+  // The company directory may know which ATS a company uses.
+  const hints = new Map<number, string | null>();
+  if (rows.length) {
+    const ds = await db.select({ rowId: companyDirectory.importRowId, ats: companyDirectory.atsHint }).from(companyDirectory).where(inArray(companyDirectory.importRowId, rows.map((r) => r.id)));
+    for (const d of ds) if (d.rowId) hints.set(d.rowId, d.ats);
+  }
   // Four at a time: polite to the sites, and a slow page doesn't hold up the batch.
   for (let i = 0; i < rows.length; i += 4) {
     await Promise.all(
       rows.slice(i, i + 4).map(async (row) => {
         let r: DiscoveryResult;
         try {
-          r = await discoverCareerPage(row.url, row.company_name, creators.get(row.import_id) ?? null);
+          r = await discoverCareerPage(row.url, row.company_name, creators.get(row.import_id) ?? null, 0, { ats: hints.get(row.id) ?? null });
         } catch (e) {
           logger.warn({ err: (e as Error).message, url: row.url }, "career discovery failed");
           r = { status: "failed", platform: null, companyId: null, jobsFound: 0, message: "Something went wrong reading this page." };
@@ -250,5 +272,6 @@ export async function processImportBatch(limit = 8): Promise<number> {
       }),
     );
   }
+  if (rows.length) await syncDirectory();
   return rows.length;
 }

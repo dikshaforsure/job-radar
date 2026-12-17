@@ -11,3 +11,4 @@ export * from "./learning.js";
 export * from "./email.js";
 export * from "./market.js";
 export * from "./prep.js";
+export * from "./directory.js";

@@ -21,7 +21,8 @@
     "db:migrate": "pnpm --filter @jobradar/api db:migrate",
     "supply-check": "pnpm --filter @jobradar/api supply-check",
     "db:seed": "pnpm --filter @jobradar/api db:seed",
-    "db:reclassify": "pnpm --filter @jobradar/api db:reclassify"
+    "db:reclassify": "pnpm --filter @jobradar/api db:reclassify",
+    "db:import-directory": "pnpm --filter @jobradar/api db:import-directory"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

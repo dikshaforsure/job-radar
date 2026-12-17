@@ -27,6 +27,13 @@ const Env = z.object({
   AI_DAILY_BUDGET_USD: z.coerce.number().default(1),
   AI_USER_DAILY_LIMIT: z.coerce.number().default(30),
   AI_ENABLED: bool("true"),
+  /** Fallback provider (OpenAI-compatible API). Used when Gemini fails or its circuit is open. */
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  /** Optional JSON {task: ["provider:model", ...]} overriding src/ai/routes.json. */
+  AI_ROUTES: z.string().default(""),
+  /** Optional JSON {"provider:model": [inPerM, outPerM]} overriding built-in prices. */
+  AI_PRICES: z.string().default(""),
 
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Job Radar <alerts@example.com>"),
@@ -60,4 +67,4 @@ const Env = z.object({
 
 export const env = Env.parse(process.env);
 export type AppEnv = typeof env;
-export const aiAvailable = () => env.AI_ENABLED && !!env.GEMINI_API_KEY;
+export const aiAvailable = () => env.AI_ENABLED && (!!env.GEMINI_API_KEY || !!env.GROQ_API_KEY);

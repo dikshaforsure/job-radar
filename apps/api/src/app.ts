@@ -13,6 +13,7 @@ import { applicationsRouter } from "./routes/applications.js";
 import { jobsRouter } from "./routes/jobs.js";
 import { profileRouter } from "./routes/profile.js";
 import { accountRouter, calendarRouter, phase2PublicRouter, referralsRouter } from "./routes/phase2.js";
+import { directoryPublicRouter, directoryRouter } from "./routes/directory.js";
 import { eventsHandler } from "./services/live.js";
 import { httpMetrics, metricsHandler } from "./services/metrics.js";
 import { answersRouter, connectionsRouter, drivesRouter, queueRouter, remindersRouter, resumesRouter } from "./routes/apply.js";
@@ -71,6 +72,7 @@ export function createApp() {
   app.use("/api/ext", extRouter);
   app.use("/api/public", publicRouter);
   app.use("/api/public", phase2PublicRouter);
+  app.use("/api/public", directoryPublicRouter);
   app.use("/cal", calendarRouter);
   app.get("/r/:token", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }), resumeLinkHandler);
 
@@ -86,6 +88,7 @@ export function createApp() {
   app.use("/api/drives", requireUser, drivesRouter);
   app.use("/api/account", requireUser, accountRouter);
   app.use("/api/referrals", requireUser, referralsRouter);
+  app.use("/api/directory", requireUser, directoryRouter);
   app.use("/api/events", requireUser, eventsHandler);
   app.use("/api/admin", requireUser, requireAdmin, adminRouter);
   app.use("/api", (_req, res) => res.status(404).json({ error: "not_found", message: "No such endpoint." }));

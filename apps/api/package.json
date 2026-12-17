@@ -14,7 +14,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "supply-check": "tsx scripts/supply-check.ts",
-    "db:reclassify": "tsx scripts/reclassify.ts"
+    "db:reclassify": "tsx scripts/reclassify.ts",
+    "db:import-directory": "tsx scripts/import-directory.ts"
   },
   "dependencies": {
     "@google/genai": "^3.10.0",

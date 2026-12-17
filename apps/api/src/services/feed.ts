@@ -1,10 +1,10 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
-import { affinityBoost, evaluateEligibility, learnAffinity, scoreJob, type Affinity, type LearnEvent, type Profile } from "@jobradar/shared";
+import { affinityBoost, directoryBoost, evaluateEligibility, learnAffinity, scoreJob, type Affinity, type LearnEvent, type Profile } from "@jobradar/shared";
 import { createHash } from "node:crypto";
 import { env } from "../config.js";
 import { onBoardChanged } from "./live.js";
 import { db } from "../db/client.js";
-import { applications, interactions, jobs } from "../db/schema.js";
+import { applications, companyDirectory, interactions, jobs } from "../db/schema.js";
 
 export interface FeedFilters {
   bucket?: "strong" | "stretch" | "all";
@@ -16,6 +16,8 @@ export interface FeedFilters {
   skill?: string;
   minPay?: number;
   q?: string;
+  /** Employer bucket from the company directory (it_services, gcc_mnc, unicorn…). */
+  employerType?: string;
   page?: number;
 }
 
@@ -39,6 +41,10 @@ type Candidate = {
   firstSeenAt: Date;
   deadline: string | null;
   source: string;
+  /** From the company directory, when the job's company is in it. */
+  employerType: string | null;
+  sector: string | null;
+  hiresFreshers: boolean | null;
 };
 let candidates: { at: number; rows: Candidate[] } | null = null;
 let loading: Promise<Candidate[]> | null = null;
@@ -61,8 +67,12 @@ async function candidateJobs(now: Date): Promise<Candidate[]> {
       firstSeenAt: jobs.firstSeenAt,
       deadline: jobs.deadline,
       source: jobs.source,
+      employerType: companyDirectory.employerType,
+      sector: companyDirectory.sector,
+      hiresFreshers: companyDirectory.hiresFreshers,
     })
     .from(jobs)
+    .leftJoin(companyDirectory, eq(companyDirectory.companyId, jobs.companyId))
     .where(and(isNull(jobs.closedAt), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), gte(jobs.firstSeenAt, new Date(now.getTime() - WINDOW_DAYS * 864e5))))
     .orderBy(desc(jobs.firstSeenAt))
     .limit(3000)
@@ -105,7 +115,9 @@ function scoreAll(rows: Candidate[], profile: Profile, affinity: Affinity, saved
       const eligibility = evaluateEligibility(profile, r.structured);
       const base = scoreJob(profile, { title: r.title, structured: r.structured, firstSeenAt: r.firstSeenAt }, now);
       const boost = affinityBoost(affinity, { companyName: r.companyName, title: r.title, skills: [...r.structured.mustHaveSkills, ...r.structured.niceToHaveSkills] });
-      const score = { ...base, score: Math.max(0, Math.min(100, base.score + boost.points)), reasons: boost.reason ? [boost.reason, ...base.reasons] : base.reasons };
+      const dir = directoryBoost(r);
+      const reasons = [boost.reason, ...base.reasons, dir.reason].filter((x): x is string => !!x);
+      const score = { ...base, score: Math.max(0, Math.min(100, base.score + boost.points + dir.points)), reasons };
       return { ...r, eligibility: eligibility.overall, eligibilityChecks: eligibility.checks, ...score, because: boost.reason, saved: saved.has(r.id), fresh: now.getTime() - r.firstSeenAt.getTime() < 864e5 };
     });
 }
@@ -138,6 +150,7 @@ export async function buildFeed(userId: string, profile: Profile, f: FeedFilters
       if (f.eligibleOnly && r.eligibility !== "eligible") return false;
       if (f.jobType && s.jobType !== f.jobType) return false;
       if (f.mode && s.mode !== f.mode) return false;
+      if (f.employerType && r.employerType !== f.employerType) return false;
       if (f.city && !s.locations.some((l) => l.city === f.city)) return false;
       if (f.skill && ![...s.mustHaveSkills, ...s.niceToHaveSkills].some((k) => k.toLowerCase() === f.skill!.toLowerCase())) return false;
       if (f.minPay != null) {

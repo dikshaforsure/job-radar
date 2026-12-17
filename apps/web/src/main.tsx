@@ -28,6 +28,7 @@ const SharePage = lazy(() => import("./pages/Share").then((m) => ({ default: m.S
 const CheckPage = lazy(() => import("./pages/Check").then((m) => ({ default: m.CheckPage })));
 const FreshPage = lazy(() => import("./pages/Fresh").then((m) => ({ default: m.FreshPage })));
 const InsightsPage = lazy(() => import("./pages/Insights").then((m) => ({ default: m.InsightsPage })));
+const DirectoryPage = lazy(() => import("./pages/Directory").then((m) => ({ default: m.DirectoryPage })));
 const CompaniesPage = lazy(() => import("./pages/Companies").then((m) => ({ default: m.CompaniesPage })));
 const CompanyPage = lazy(() => import("./pages/Companies").then((m) => ({ default: m.CompanyPage })));
 const ReferralsPage = lazy(() => import("./pages/Referrals").then((m) => ({ default: m.ReferralsPage })));
@@ -75,6 +76,7 @@ const router = createBrowserRouter([
   { path: "/fresh/:facet/:value", element: page(<FreshPage />) },
   { path: "/insights", element: page(<InsightsPage />) },
   { path: "/companies", element: page(<CompaniesPage />) },
+  { path: "/directory", element: page(<DirectoryPage />) },
   { path: "/companies/:slug", element: page(<CompanyPage />) },
   {
     element: (

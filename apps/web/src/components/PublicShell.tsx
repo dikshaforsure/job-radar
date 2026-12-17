@@ -22,10 +22,13 @@ export function PublicShell({ children }: { children: ReactNode }) {
             <NavLink to="/fresh" className={tab}>
               Fresh jobs
             </NavLink>
-            <NavLink to="/insights" className={(a) => cx(tab(a), "max-sm:hidden")}>
+            <NavLink to="/directory" className={(a) => cx(tab(a), "max-sm:hidden")}>
+              Who's hiring
+            </NavLink>
+            <NavLink to="/insights" className={(a) => cx(tab(a), "max-md:hidden")}>
               Market
             </NavLink>
-            <NavLink to="/companies" className={(a) => cx(tab(a), "max-md:hidden")}>
+            <NavLink to="/companies" className={(a) => cx(tab(a), "max-lg:hidden")}>
               Who replies
             </NavLink>
           </nav>

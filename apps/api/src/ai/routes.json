@@ -1,0 +1,6 @@
+{
+  "_comment": "Written by `pnpm ai:eval`: for each task, models in order, cheapest first among those that met the task's eval threshold. Edit by re-running the eval, not by hand.",
+  "extract_jd": ["gemini:gemini-flash-lite-latest", "gemini:gemini-flash-latest", "groq:llama-3.3-70b-versatile"],
+  "extract_resume": ["gemini:gemini-flash-latest", "groq:llama-3.3-70b-versatile"],
+  "fit_check": ["gemini:gemini-flash-latest", "groq:llama-3.3-70b-versatile"]
+}

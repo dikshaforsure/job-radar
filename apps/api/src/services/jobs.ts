@@ -149,7 +149,7 @@ export async function ingestCompany(companyId: number): Promise<{ status: string
       failureCount: 0,
       lastError: null,
       lastFetchedAt: now,
-      nextFetchAt: new Date(now.getTime() + (Math.max(env.POLL_HOURS * 60, c.pollMinutes) + jitterMin) * 60_000),
+      nextFetchAt: new Date(now.getTime() + (Math.max(30, c.pollMinutes) + jitterMin) * 60_000),
     })
     .where(eq(companies.id, c.id));
   return { status: res.status, total, toExtract };

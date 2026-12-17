@@ -72,6 +72,9 @@ async function fill(page: Page) {
 for (const f of FIXTURES) {
   test(`${f.name}: fills mapped fields, leaves sensitive ones, never submits`, async () => {
     const page = await open(f);
+    // form.submit() from the content script's isolated world bypasses the page spy, but not the network.
+    const sent: string[] = [];
+    page.on("request", (r) => r.url().includes("/submit") && sent.push(r.url()));
     await fill(page);
     for (const [selector, value] of Object.entries(f.filled)) await expect(page.locator(selector), selector).toHaveValue(value);
     if (f.resume) await expect.poll(() => page.locator(f.resume!).evaluate((el: HTMLInputElement) => el.files?.[0]?.name ?? "")).toMatch(/\.pdf$/);
@@ -79,6 +82,8 @@ for (const f of FIXTURES) {
     for (const selector of f.untouched) await expect(page.locator(selector), selector).toHaveValue("");
     expect(await page.locator('input[type="radio"][data-sensitive]:checked, input[type="checkbox"]:checked').count()).toBe(0);
     expect(await page.evaluate(() => (window as any).__submits)).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(page.url()).toBe(f.url);
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true);
     expect(applied()).toHaveLength(0);

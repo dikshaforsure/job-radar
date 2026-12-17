@@ -22,6 +22,7 @@ const FeedQuery = z.object({
   skill: z.string().max(60).optional(),
   minPay: z.coerce.number().min(0).optional(),
   q: z.string().max(80).optional(),
+  employerType: z.enum(["it_services", "gcc_mnc", "big_tech", "public_enterprise", "unicorn", "growth_startup", "early_startup", "other"]).optional(),
   page: z.coerce.number().int().min(1).max(100).optional(),
 });
 

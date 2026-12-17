@@ -443,3 +443,71 @@ export const referralRequests = pgTable(
   },
   (t) => [index("referral_requests_to").on(t.toUserId, t.status), index("referral_requests_from").on(t.fromUserId, t.createdAt)],
 );
+
+/** Feature flags and kill switches. A missing row means the flag's default (see lib/flags.ts). */
+export const featureFlags = pgTable("feature_flags", {
+  key: text("key").primaryKey(),
+  enabled: boolean("enabled").notNull(),
+  /** Percent of users who get it (by a stable hash of the user id); 100 = everyone. */
+  rollout: integer("rollout").notNull().default(100),
+  note: text("note").notNull().default(""),
+  updatedBy: text("updated_by"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * The curated company directory: Indian hiring companies with their careers page and what they hire
+ * for. Each row is sent through career-page discovery; once a board is found it links to `companies`.
+ */
+export const companyDirectory = pgTable(
+  "company_directory",
+  {
+    id: serial("id").primaryKey(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    careersUrl: text("careers_url").notNull(),
+    category: text("category"),
+    employerType: text("employer_type").notNull(),
+    sector: text("sector"),
+    hubs: text("hubs").array().notNull().default(sql`'{}'::text[]`),
+    cities: text("cities").array().notNull().default(sql`'{}'::text[]`),
+    panIndia: boolean("pan_india").notNull().default(false),
+    remote: boolean("remote").notNull().default(false),
+    workModel: text("work_model"),
+    jobVolume: integer("job_volume"),
+    volumeIsEstimate: boolean("volume_is_estimate").notNull().default(true),
+    rank: integer("rank"),
+    hiresFreshers: boolean("hires_freshers"),
+    roleHints: text("role_hints").array().notNull().default(sql`'{}'::text[]`),
+    roles: text("roles").array().notNull().default(sql`'{}'::text[]`),
+    atsHint: text("ats_hint"),
+    /** Set when the careers link is a job board we must not read (LinkedIn, a YC listing…). */
+    blockedReason: text("blocked_reason"),
+    companyId: integer("company_id").references(() => companies.id, { onDelete: "set null" }),
+    importRowId: integer("import_row_id").references(() => careerImportRows.id, { onDelete: "set null" }),
+    discovery: text("discovery").$type<ImportRowStatus | "blocked">().notNull().default("pending"),
+    source: text("source").notNull(),
+    extra: jsonb("extra").$type<Record<string, unknown>>().notNull().default({}),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("company_directory_slug").on(t.slug),
+    index("company_directory_company").on(t.companyId),
+    index("company_directory_import_row").on(t.importRowId),
+    index("company_directory_cities").using("gin", t.cities),
+    index("company_directory_roles").using("gin", t.roles),
+  ],
+);
+
+/** Job portals and VC job boards: shown as links only, never fetched. */
+export const jobResources = pgTable("job_resources", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  url: text("url").notNull().unique(),
+  focus: text("focus"),
+  level: text("level"),
+  tip: text("tip"),
+  source: text("source").notNull(),
+  position: integer("position").notNull().default(0),
+});

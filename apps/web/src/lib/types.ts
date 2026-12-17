@@ -36,6 +36,9 @@ export interface FeedItem {
   batches: number[] | null;
   blockers: string[];
   because: string | null;
+  /** From the company directory, when the company is in it. */
+  employerType: string | null;
+  sector: string | null;
 }
 
 export interface FeedResponse {
@@ -261,4 +264,43 @@ export interface Facet {
   value: string;
   slug: string;
   count: number;
+}
+
+export interface DirectoryCompany {
+  slug: string;
+  name: string;
+  careersUrl: string;
+  employerType: string;
+  sector: string | null;
+  cities: string[];
+  hubs: string[];
+  panIndia: boolean;
+  remote: boolean;
+  workModel: string | null;
+  jobVolume: number | null;
+  volumeIsEstimate: boolean;
+  hiresFreshers: boolean | null;
+  roleHints: string[];
+  roles: string[];
+  tracked: boolean;
+  linkOnly: boolean;
+  openJobs: number;
+}
+export interface DirectoryResponse {
+  items: DirectoryCompany[];
+  total: number;
+  page: number;
+  hasMore: boolean;
+  facets: { sectors: { value: string; n: number }[]; types: { value: string; label: string; n: number }[] };
+}
+export interface DirectorySuggestion extends DirectoryCompany {
+  match: { score: number; reasons: string[] };
+}
+export interface JobResource {
+  kind: string;
+  name: string;
+  url: string;
+  focus: string | null;
+  level: string | null;
+  tip: string | null;
 }
