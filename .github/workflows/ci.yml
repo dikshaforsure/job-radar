@@ -40,6 +40,8 @@ jobs:
       - run: pnpm test
       - run: pnpm coverage
       - run: pnpm build
+      - name: Validate the Caddyfile
+        run: docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   e2e:
     runs-on: ubuntu-latest
