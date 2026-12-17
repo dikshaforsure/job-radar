@@ -77,11 +77,14 @@ inboundRouter.post(
     const target = app && cls.confidence >= 0.8 ? statusFromEmail(cls.kind, app.status) : null;
     const now = new Date();
 
-    await db.transaction(async (tx) => {
-      await tx
+    const recorded = await db.transaction(async (tx) => {
+      const inserted = await tx
         .insert(inboundEmails)
         .values({ userId, applicationId: app?.id ?? null, messageId: mail.messageId, fromAddr: mail.from.slice(0, 300), subject: mail.subject.slice(0, 500), kind: cls.kind, confidence: Math.round(cls.confidence * 100), evidence: cls.evidence, movedTo: target, body: mail.text.slice(0, 50_000) })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: inboundEmails.id });
+      // A concurrent redelivery got here first (same Message-ID): it already moved the card.
+      if (!inserted.length) return false;
       if (app) {
         await tx
           .update(applications)
@@ -89,7 +92,9 @@ inboundRouter.post(
           .where(and(eq(applications.id, app.id), eq(applications.userId, userId)));
         await tx.insert(applicationEvents).values({ applicationId: app.id, userId, type: "email", data: { kind: cls.kind, evidence: cls.evidence, from: mail.from.slice(0, 200), movedTo: target } });
       }
+      return true;
     });
+    if (!recorded) return void res.json({ matched: false, duplicate: true, kind: null, applicationId: null, moved: null });
     res.json({ matched: !!app, kind: cls.kind, applicationId: app?.id ?? null, moved: target });
   }),
 );
