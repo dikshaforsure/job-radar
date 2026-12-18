@@ -4,7 +4,7 @@ This is the setup the live site runs on. The Oracle VM route in `deploy/README.m
 
 | Piece | Where | Notes |
 |---|---|---|
-| Website | Cloudflare Pages, project `jobradar` | Builds `apps/web` from `main`. `apps/web/functions/_middleware.ts` forwards `/api/*`, `/r/*`, `/cal/*` and `/sitemap.xml` to the API, so the site and API share one origin. |
+| Website | Cloudflare Pages, project `jobradar-india` | Builds `apps/web` from `main`. `apps/web/functions/_middleware.ts` forwards `/api/*`, `/r/*`, `/cal/*` and `/sitemap.xml` to the API, so the site and API share one origin. |
 | API | Northflank service `api` | Built from `deploy/Dockerfile.api`, port 4000. |
 | Worker | Northflank service `worker` | Same image, command `node --max-old-space-size=160 dist/worker.js`, no port. |
 | Database | Supabase, session pooler (port 5432) | Not the direct host (IPv6 only), not the transaction pooler (breaks LISTEN/NOTIFY and pg-boss). |
@@ -23,7 +23,7 @@ This is the setup the live site runs on. The Oracle VM route in `deploy/README.m
 
 ## API settings that depend on the website
 
-- `PUBLIC_URL=https://jobradar.pages.dev`: Better Auth trusts only this origin. Set it on the worker
+- `PUBLIC_URL=https://jobradar-india.pages.dev`: Better Auth trusts only this origin. Set it on the worker
   too, because digest links use it.
 - `CLIENT_IP_HEADER=x-client-ip` plus `PROXY_SECRET`. The proxy sends the visitor's address with the
   secret, so rate limits count per visitor. A request without the secret falls back to the
