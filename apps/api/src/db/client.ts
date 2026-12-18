@@ -5,7 +5,7 @@ import * as schema from "./schema.js";
 
 export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
-  max: 10,
+  max: env.DB_POOL_MAX,
   // Fail fast instead of piling up requests when the DB is unhappy.
   connectionTimeoutMillis: 5000,
   statement_timeout: 10000,

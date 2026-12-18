@@ -63,6 +63,17 @@ const Env = z.object({
   CLIENT_IP_HEADER: z.string().default(""),
   /** Hours a company board waits between fetches. */
   POLL_HOURS: z.coerce.number().default(1),
+  // Database connections per process. A hosted pooler caps the total across every process (Supabase's
+  // free session pooler allows about 15), so small hosts set these low; see docs/runbooks/memory.md.
+  DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  /** Connections pg-boss may open in the worker. */
+  QUEUE_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  /** Company boards the worker reads at once. */
+  WORKER_BATCH: z.coerce.number().int().min(1).default(4),
+  /** Users whose scored feed is kept in memory. Each entry holds up to a few thousand scored jobs. */
+  FEED_CACHE_USERS: z.coerce.number().int().min(0).default(5000),
+  /** Share of the heap limit at which caches are dropped to make room (percent). */
+  MEMORY_SHED_PCT: z.coerce.number().min(10).max(99).default(80),
 });
 
 export const env = Env.parse(process.env);

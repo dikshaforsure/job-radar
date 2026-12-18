@@ -96,7 +96,7 @@ let boss: PgBoss | null = null;
 /** A command-only pg-boss client: no polling, no schedules, no migrations. The worker owns those. */
 async function bossClient() {
   if (!boss) {
-    boss = new PgBoss({ connectionString: env.DATABASE_URL, supervise: false, schedule: false, migrate: false });
+    boss = new PgBoss({ connectionString: env.DATABASE_URL, supervise: false, schedule: false, migrate: false, max: 2 });
     await boss.start();
   }
   return boss;

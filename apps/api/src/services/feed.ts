@@ -91,12 +91,20 @@ export const clearFeedCache = () => {
   candidates = null;
 };
 
+/** Frees every feed cache. The memory guard calls this; the next request rebuilds what it needs. */
+export const dropFeedCaches = () => {
+  const users = scoredCache.size;
+  candidates = null;
+  scoredCache.clear();
+  return users;
+};
+
 // ---------------------------------------------------------------- per-user scored list
 // Scoring every candidate is the same work for page 1, page 2 and every bucket tab. It is kept per
 // user until their profile or the snapshot changes, or a board change (save, dismiss, apply; from
 // any API copy, via LISTEN/NOTIFY) invalidates it.
 const SCORED_TTL_MS = env.NODE_ENV === "test" ? 0 : 60_000;
-const MAX_USERS = 5000;
+const MAX_USERS = env.FEED_CACHE_USERS;
 const scoredCache = new Map<string, { key: string; at: number; scored: ReturnType<typeof scoreAll> }>();
 export const invalidateUserFeed = (userId: string) => void scoredCache.delete(userId);
 onBoardChanged(invalidateUserFeed);
@@ -135,6 +143,7 @@ async function scoredFor(userId: string, profile: Profile, now: Date) {
   const dismissed = new Set(mine.filter((r) => r.type === "dismiss").map((r) => r.id));
   const saved = new Set(mine.filter((r) => r.type === "save").map((r) => r.id));
   const scored = scoreAll(all.filter((r) => !dismissed.has(r.id)), profile, affinity, saved, now);
+  if (MAX_USERS === 0) return scored;
   if (scoredCache.size >= MAX_USERS) scoredCache.delete(scoredCache.keys().next().value!);
   scoredCache.set(userId, { key, at: Date.now(), scored });
   return scored;

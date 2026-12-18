@@ -4,6 +4,7 @@ import { PgBoss } from "pg-boss";
 import { env } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { pool } from "./db/client.js";
+import { startMemoryGuard } from "./lib/memoryGuard.js";
 import { aiExtractJob, companiesDue, ingestCompany } from "./services/jobs.js";
 import { sendDailyDigests } from "./services/digest.js";
 import { isEnabled } from "./lib/flags.js";
@@ -11,6 +12,8 @@ import { processImportBatch } from "./services/careers.js";
 import { ingestAdzuna, purgeOldEmailBodies, sendDueReminders } from "./services/background.js";
 
 if (env.SENTRY_DSN) Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
+// The worker keeps no large caches; the guard still logs when the heap nears its limit.
+startMemoryGuard();
 
 const Q = {
   scan: "ingest-scan",
@@ -24,7 +27,7 @@ const Q = {
   companyStats: "company-stats",
 } as const;
 
-const boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: "pgboss" });
+const boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: "pgboss", max: env.QUEUE_POOL_MAX });
 boss.on("error", (err) => logger.error({ err }, "pg-boss error"));
 
 await boss.start();
@@ -65,7 +68,7 @@ await boss.work(Q.scan, async () => {
   logger.info({ queued: due.length }, "ingest scan");
 });
 
-await boss.work<{ companyId: number }>(Q.company, { batchSize: 4 }, async (batch) => {
+await boss.work<{ companyId: number }>(Q.company, { batchSize: env.WORKER_BATCH }, async (batch) => {
   await Promise.all(
     batch.map(async (job) => {
       const r = await ingestCompany(job.data.companyId);
