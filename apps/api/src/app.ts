@@ -20,16 +20,16 @@ import { answersRouter, connectionsRouter, drivesRouter, queueRouter, remindersR
 import { flagGate } from "./lib/flags.js";
 import { extRouter, inboundRouter, publicRouter, resumeLinkHandler, telegramRouter } from "./routes/integrations.js";
 import { aiAvailable, env } from "./config.js";
+import { clientIpFrom } from "./lib/clientIp.js";
 
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // Caddy / Cloudflare Tunnel in front
   if (env.CLIENT_IP_HEADER) {
-    const header = env.CLIENT_IP_HEADER.toLowerCase();
+    const header = env.CLIENT_IP_HEADER;
     app.use((req, _res, next) => {
-      const v = req.headers[header];
-      const ip = (Array.isArray(v) ? v[0] : v)?.trim();
+      const ip = clientIpFrom(req.headers, header, env.PROXY_SECRET);
       if (ip) Object.defineProperty(req, "ip", { value: ip, configurable: true });
       next();
     });

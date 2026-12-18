@@ -61,6 +61,9 @@ const Env = z.object({
   // header (set it to cf-connecting-ip in production). Leave empty when the API is reachable directly:
   // a client could otherwise forge its own address.
   CLIENT_IP_HEADER: z.string().default(""),
+  // Set when the API is reachable from the internet behind a proxy (Cloudflare Pages): the header above
+  // is then trusted only on requests carrying this value in x-proxy-secret.
+  PROXY_SECRET: z.string().min(32).optional(),
   /** Hours a company board waits between fetches. */
   POLL_HOURS: z.coerce.number().default(1),
   // Database connections per process. A hosted pooler caps the total across every process (Supabase's
