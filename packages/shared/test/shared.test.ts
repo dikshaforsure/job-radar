@@ -117,6 +117,14 @@ describe("locations", () => {
     expect(isIndiaEligible(parseLocations("Remote"), false)).toBe(true);
     expect(isIndiaEligible(parseLocations("Bengaluru / Remote"), false)).toBe(true);
   });
+  it("remote within another country is not open to India, however it is written", () => {
+    for (const t of ["CO-Colombia-Remote / Remote", "Remote - Mexico", "Texas Remote", "Remote Poland / Remote Spain", "Remote, AMER", "Thailand, Remote / Remote - Thailand"])
+      expect(isIndiaEligible(parseLocations(t), false), t).toBe(false);
+  });
+  it("remote with no place, or with India, is open to India", () => {
+    for (const t of ["Remote", "Fully Remote", "Remote / Global", "Remote - Worldwide", "Work from home", "In-Office / Remote India", "Remote - India", "Bengaluru - BLR2 / Remote - India"])
+      expect(isIndiaEligible(parseLocations(t), false), t).toBe(true);
+  });
   it("Indian states and smaller cities count as India", () => {
     expect(isIndiaEligible(parseLocations("tamil nadu"), false)).toBe(true);
     expect(isIndiaEligible(parseLocations("Mangaluru"), false)).toBe(true);

@@ -12,6 +12,7 @@ import type { AuthedRequest } from "../auth.js";
 import { feedStats } from "../services/feed.js";
 import { addCompany } from "../services/jobs.js";
 import { createImport, readSheet } from "../services/careers.js";
+import { directoryFileSchema, importDirectory, syncDirectory } from "../services/directory.js";
 import { clearPublicCache } from "./integrations.js";
 import { FLAGS, listFlags, setFlag, type FlagKey } from "../lib/flags.js";
 import { breakerStates } from "../ai/providers.js";
@@ -97,6 +98,25 @@ adminRouter.post(
     if (!req.file) throw new HttpError(400, "Attach an .xlsx or .csv file in the 'file' field.", "no_file");
     const rows = await readSheet(req.file.buffer, req.file.originalname);
     const r = await createImport(req.file.originalname, rows, (req as AuthedRequest).userId);
+    res.status(201).json(r);
+  }),
+);
+
+/** Load the company directory from its exported JSON file (pnpm db:import-directory does the same from a shell). */
+adminRouter.post(
+  "/directory",
+  sheetUpload.single("file"),
+  handler(async (req, res) => {
+    if (!req.file) throw new HttpError(400, "Attach the directory .json file in the 'file' field.", "no_file");
+    let json: unknown;
+    try {
+      json = JSON.parse(req.file.buffer.toString("utf8"));
+    } catch {
+      throw new HttpError(422, "That file isn't valid JSON.", "bad_json");
+    }
+    const { companies: list, resources, source } = parse(directoryFileSchema, json);
+    const r = await importDirectory(list, resources, source, (req as AuthedRequest).userId);
+    await syncDirectory();
     res.status(201).json(r);
   }),
 );

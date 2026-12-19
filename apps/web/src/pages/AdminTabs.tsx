@@ -109,7 +109,12 @@ export function ImportsTab() {
     mutationFn: async (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
-      return api<{ id: number; total: number; invalid: number; duplicates: number }>("/admin/imports", { method: "POST", body: fd });
+      // The company directory export is JSON; a plain list of links is a spreadsheet.
+      if (/\.json$/i.test(file.name)) {
+        const d = await api<{ companies: number; queued: number; blocked: number; importId: number | null }>("/admin/directory", { method: "POST", body: fd });
+        return { id: d.importId, total: d.queued, invalid: 0, duplicates: 0, directory: d };
+      }
+      return { ...(await api<{ id: number; total: number; invalid: number; duplicates: number }>("/admin/imports", { method: "POST", body: fd })), directory: null };
     },
     onSuccess: (r) => {
       setOpen(r.id);
@@ -127,11 +132,11 @@ export function ImportsTab() {
       <Panel className="p-4">
         <h2 className="text-[17px] font-bold">Import career pages</h2>
         <p className="mt-1 max-w-[70ch] text-sm text-inland-600">
-          Upload an .xlsx or .csv with a column of career page links (and optionally company names). Each link is checked for a Greenhouse, Lever, Ashby, Workable or SmartRecruiters board, then for structured job data on the page. Pages on other platforms are labelled so you can see what's left.
+          Upload an .xlsx or .csv with a column of career page links (and optionally company names). Each link is checked for a Greenhouse, Lever, Ashby, Workable or SmartRecruiters board, then for structured job data on the page. Pages on other platforms are labelled so you can see what's left. The company directory export (.json) also works here.
         </p>
         <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-3">
-          <Field label="Spreadsheet" className="min-w-[16rem] flex-1">
-            <Input ref={fileRef} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required className="py-1.5" />
+          <Field label="Spreadsheet or directory file" className="min-w-[16rem] flex-1">
+            <Input ref={fileRef} type="file" accept=".xlsx,.csv,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required className="py-1.5" />
           </Field>
           <Button type="submit" variant="primary" loading={upload.isPending}>
             <Upload className="size-4" aria-hidden />
@@ -146,6 +151,7 @@ export function ImportsTab() {
         {upload.data && (
           <div className="mt-3">
             <Notice tone="pass">
+              {upload.data.directory ? `${nf.format(upload.data.directory.companies)} companies in the directory, ${nf.format(upload.data.directory.blocked)} link-only. ` : ""}
               {nf.format(upload.data.total)} rows queued{upload.data.invalid ? `, ${upload.data.invalid} not links` : ""}
               {upload.data.duplicates ? `, ${upload.data.duplicates} duplicates` : ""}. About 8 pages are read per minute.
             </Notice>

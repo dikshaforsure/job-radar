@@ -6,7 +6,7 @@ import { Postmark } from "../components/Postmark";
 import { PublicShell } from "../components/PublicShell";
 import { Button, CHECK_STYLE, CheckIcon, Field, Input, Notice, Select, Textarea, cx, linkButton } from "../components/ui";
 import { api } from "../lib/api";
-import { levelLabel, modeLabel, payLabel } from "../lib/format";
+import { levelLabel, modeLabel, payLabel, softMisses } from "../lib/format";
 import type { Eligibility, EligibilityCheck } from "../lib/types";
 
 interface CheckResult {
@@ -61,7 +61,12 @@ export function CheckPage() {
     });
   }
 
-  const v = result?.eligibility ? VERDICT[result.eligibility.overall] : null;
+  const misses = result?.eligibility?.overall === "eligible" ? softMisses(result.eligibility.checks) : null;
+  const v = misses
+    ? { stamp: "CHECK", line: `Nothing here rules you out, but you don't match what they ask for on ${misses}.`, tone: "postmark" as const }
+    : result?.eligibility
+      ? VERDICT[result.eligibility.overall]
+      : null;
 
   return (
     <PublicShell>

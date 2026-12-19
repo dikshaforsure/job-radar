@@ -36,6 +36,11 @@ const REMOTE_RE = /(^|[^a-z])(remote|work from home|wfh|anywhere)([^a-z]|$)/i;
 const HYBRID_RE = /(^|[^a-z])hybrid([^a-z]|$)/i;
 const FOREIGN_RE =
   /(^|[^a-z])(united states|usa|u\.s\.|us only|us-based|canada|united kingdom|uk only|london|europe|emea|germany|berlin|singapore|australia|new york|san francisco|seattle|toronto)([^a-z]|$)/i;
+/** Words that can sit next to "remote" in a location field without naming a place. */
+const NOT_A_PLACE_RE =
+  /(^|[^a-z])(remote|remotely|work|working|from|home|wfh|anywhere|worldwide|global|globally|international|world|asia|fully|full|part|time|only|first|friendly|eligible|optional|flexible|hybrid|virtual|distributed|telecommute|office|onsite|site|based|position|role|job|location|locations|multiple|various|any|all|and|the|or|in|home-based|contract|internship|intern|permanent|temporary|team|employee|employees|company)(?=[^a-z]|$)/gi;
+/** Does anything in this location text, other than words like "remote" or "global", name a place? */
+const namesAPlace = (part: string) => /[a-z]{3}/i.test(part.replace(NOT_A_PLACE_RE, " "));
 const WORK_AUTH_RE =
   /(authori[sz]ed to work in the (us|u\.s\.|united states|uk|eu)|us work authori[sz]ation|must reside in the (us|united states)|green card|us citizen)/i;
 
@@ -57,9 +62,11 @@ export function parseLocations(text: string | null | undefined, opts: { unknownI
     // Uppercase country codes are checked case-sensitively so "join us" isn't read as "US".
     else if (FOREIGN_RE.test(part) || /\b(US|UK|EU|USA|APAC|LATAM)\b/.test(part)) country = "Other";
     if (!city && !country && !remote) {
-      if (!unknownIsForeign || !/[a-z]{3}/i.test(part)) continue;
+      if (!unknownIsForeign || !namesAPlace(part)) continue;
       country = "Other";
     }
+    // "CO-Colombia-Remote" is remote within a place we don't know, not remote from anywhere.
+    if (remote && !country && unknownIsForeign && namesAPlace(part)) country = "Other";
     out.push({ city, country, remote });
   }
   // De-duplicate identical entries.

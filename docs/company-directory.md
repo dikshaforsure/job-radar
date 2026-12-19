@@ -28,3 +28,8 @@ Re-running it is safe. Rows are upserted by slug, and a row goes to discovery on
 - Some sites refuse automated reads (HTTP 403), and some links in the sheet are dead (HTTP 404).
 
 The admin "Career pages" tab lists each row's outcome. Fixing a dead link in the spreadsheet and re-importing re-queues only the new rows.
+
+## Loading it on a hosted database
+Admin → Career pages also accepts the directory as one `.json` file (`{ "source", "companies", "resources" }`), so no database password is needed on your machine. It runs the same import as `pnpm db:import-directory` and is safe to repeat.
+
+After changing the rules in `packages/shared`, re-run them over stored jobs from the worker's shell: `node dist/reclassify.js`.

@@ -40,3 +40,12 @@ export function placeLabel(locationText: string, mode: string): string {
   const how = modeLabel(mode);
   return how && !where.toLowerCase().includes(how.toLowerCase()) ? `${where} · ${how}` : where;
 }
+
+/**
+ * Stated preferences the candidate misses that don't rule them out (such as a little less experience).
+ * The overall result stays "eligible", so the headline has to name them instead of claiming a full match.
+ */
+export function softMisses(checks: { label: string; status: string; hard: boolean }[]): string | null {
+  const labels = checks.filter((c) => !c.hard && c.status === "fail").map((c) => c.label.toLowerCase());
+  return labels.length ? labels.join(" and ") : null;
+}

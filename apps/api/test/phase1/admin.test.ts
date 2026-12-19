@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app, makeJob, removeJobs, signUp, uid, userWithProfile, type Agent } from "./helpers.js";
 import { db, pool } from "../../src/db/client.js";
-import { jobs } from "../../src/db/schema.js";
+import { careerImportRows, careerImports, companyDirectory, jobs } from "../../src/db/schema.js";
 
 let admin: Agent;
 let user: Agent;
@@ -25,6 +25,7 @@ describe("admin endpoints are admin-only", () => {
   it.each([
     ["get", "/api/admin/imports"],
     ["post", "/api/admin/imports"],
+    ["post", "/api/admin/directory"],
     ["get", `/api/admin/imports/1`],
     ["post", `/api/admin/imports/1/retry`],
     ["get", "/api/admin/drives"],
@@ -173,5 +174,28 @@ describe("scam review and hiding", () => {
     const [row] = await db.select().from(jobs).where(eq(jobs.id, clean.id));
     expect((row as any).hidden).toBe(true);
     expect((await admin.patch(`/api/admin/jobs/${UUID}`).send({ hidden: true })).status).toBe(404);
+  });
+});
+
+describe("company directory upload", () => {
+  it("stores the file once and queues each readable careers page, linked to its queue row", async () => {
+    const name = `Dirfile ${uid()}`;
+    const file = csv(JSON.stringify({ source: "test-upload", companies: [{ name, careersUrl: `https://careers-${uid()}.example.com/jobs` }, { name: `${name} B`, careersUrl: null }], resources: [] }));
+    const res = await admin.post("/api/admin/directory").attach("file", file, "directory.json");
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ companies: 2, queued: 1, blocked: 1 });
+    const [d] = await db.select().from(companyDirectory).where(eq(companyDirectory.name, name));
+    const [r] = await db.select().from(careerImportRows).where(eq(careerImportRows.id, d!.importRowId!));
+    expect(r).toMatchObject({ importId: res.body.importId, companyName: name });
+    const again = await admin.post("/api/admin/directory").attach("file", file, "directory.json");
+    expect(again.body.queued).toBe(0);
+    await db.delete(careerImports).where(eq(careerImports.id, res.body.importId));
+    await db.delete(companyDirectory).where(eq(companyDirectory.source, "test-upload"));
+  });
+
+  it("refuses a file that isn't the directory export", async () => {
+    expect((await admin.post("/api/admin/directory").attach("file", csv("{oops"), "x.json")).status).toBe(422);
+    expect((await admin.post("/api/admin/directory").attach("file", csv('{"companies":[]}'), "x.json")).status).toBe(400);
+    expect((await admin.post("/api/admin/directory")).status).toBe(400);
   });
 });

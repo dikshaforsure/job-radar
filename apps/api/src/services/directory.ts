@@ -3,6 +3,7 @@ import { atsHint, blockedSite, cleanText, directoryCities, directoryRoles, emplo
 import { db } from "../db/client.js";
 import { careerImportRows, companies, companyDirectory, jobResources } from "../db/schema.js";
 import { logger } from "../lib/logger.js";
+import { z } from "zod";
 import { createImport, normalizeImportUrl } from "./careers.js";
 import { slugify } from "./phase2.js";
 
@@ -31,6 +32,30 @@ export interface ResourceInput {
 const cleanList = (xs: string[] | undefined) => (xs ?? []).map((x) => cleanText(x)).filter((x): x is string => !!x);
 const cleanExtra = (o: Record<string, unknown> | undefined) =>
   Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, typeof v === "string" ? cleanText(v) : v]).filter(([, v]) => v != null && v !== ""));
+
+const text = z.string().max(2000).nullish();
+/** The exported directory file an admin uploads: companies plus the link-only job resources. */
+export const directoryFileSchema = z.object({
+  source: z.string().trim().min(1).max(120).default("directory"),
+  companies: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(300),
+        careersUrl: z.string().max(2000).nullable(),
+        category: text,
+        sector: text,
+        locations: z.array(z.string().max(300)).optional(),
+        jobVolume: z.number().nullish(),
+        rank: z.number().nullish(),
+        hiresFreshers: z.boolean().nullish(),
+        roles: z.array(z.string().max(500)).optional(),
+        extra: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+  resources: z.array(z.object({ type: z.string().max(200), name: z.string().min(1).max(300), url: z.string().max(2000), focus: text, levelOrSectors: text, tip: text })).max(500).default([]),
+});
 
 /** Pure mapping from a spreadsheet row to a directory row (no I/O). */
 export function toDirectoryRow(r: DirectoryInput, source: string) {
@@ -110,11 +135,12 @@ export async function importDirectory(input: DirectoryInput[], resources: Resour
   if (toQueue.length) {
     const imp = await createImport(`${source} (directory)`, toQueue.map((r, i) => ({ rowNumber: i + 1, companyName: r.name, url: r.url })), createdBy);
     importId = imp.id;
-    const created = await db.select({ id: careerImportRows.id, rowNumber: careerImportRows.rowNumber }).from(careerImportRows).where(eq(careerImportRows.importId, imp.id));
-    const byRow = new Map(created.map((c) => [c.rowNumber, c.id]));
-    for (const [i, r] of toQueue.entries()) {
-      await db.update(companyDirectory).set({ importRowId: byRow.get(i + 1) ?? null, discovery: "pending", updatedAt: new Date() }).where(eq(companyDirectory.id, r.id));
-    }
+    // One statement, not one per company: the hosted database is a network hop away from the API.
+    await db.execute(sql`
+      update company_directory d set import_row_id = r.id, discovery = 'pending', updated_at = now()
+      from unnest(${`{${toQueue.map((r) => r.id).join(",")}}`}::int[]) with ordinality as q(directory_id, n)
+      join career_import_rows r on r.import_id = ${imp.id} and r.row_number = q.n
+      where d.id = q.directory_id`);
   }
   await db.update(companyDirectory).set({ discovery: "blocked" }).where(isNotNull(companyDirectory.blockedReason));
 

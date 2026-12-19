@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { Postmark } from "../components/Postmark";
 import { Button, CheckIcon, Empty, Notice, Panel, Skeleton, Tag, Textarea, cx, linkButton } from "../components/ui";
 import { api } from "../lib/api";
-import { ago, levelLabel, payLabel, placeLabel } from "../lib/format";
+import { ago, levelLabel, payLabel, placeLabel, softMisses } from "../lib/format";
 import type { FitCheckResponse, JobDetailResponse } from "../lib/types";
 
 const OVERALL = {
@@ -202,7 +202,8 @@ export function JobPage() {
   const s = job.structured;
   const pay = payLabel(s.pay, s.jobType);
   const closed = Boolean(job.closedAt);
-  const overall = !eligibility ? null : eligibility.checks.length === 0 ? { text: "This posting states no batch, degree, CGPA or backlog rules.", tone: "plain" as const } : OVERALL[eligibility.overall];
+  const misses = eligibility?.overall === "eligible" ? softMisses(eligibility.checks) : null;
+  const overall = misses ? { text: `Nothing here rules you out, but you don't match what they ask for on ${misses}.`, tone: "info" as const } : !eligibility ? null : eligibility.checks.length === 0 ? { text: "This posting states no batch, degree, CGPA or backlog rules.", tone: "plain" as const } : OVERALL[eligibility.overall];
 
   return (
     <article className="mx-auto max-w-3xl">
