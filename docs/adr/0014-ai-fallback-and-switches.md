@@ -10,5 +10,8 @@
 - Feature flags live in Postgres (`feature_flags`) behind a 30 s cache, with stable percentage rollouts by user. `KILL_SWITCHES` in the environment wins, and works when the database is down. Admins change them on Admin → Switches. Gated today: each AI task, email digests, Telegram, inbound email, referrals.
 - Breaker state is exported as `ai_breaker_state` on `/metrics`.
 
+- **Personal data (19 Dec 2026):** tasks marked `personal` (resume reading, fit check) skip the shared Gemini key unless `GEMINI_PAID_TIER=true`, because Google may use free-tier content to improve its products. They run on Groq, which does not retain inference data by default. Job descriptions are public and go to Gemini, and stay off Groq to save its daily quota for the personal tasks.
+- **Gemini API version:** the client asks for `v1beta`. The SDK defaults to `v1`, where the `-latest` aliases return 404. Models are pinned by name, and each call gives up after 20 s.
+
 ## Consequences
 A Gemini outage or quota hit degrades to Groq instead of failing. If both are down, the rule-based path that every feature already has (ADR 0002) takes over. The model order is a config change, not a deploy.

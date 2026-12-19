@@ -28,6 +28,7 @@ export type ResumeExtraction = z.infer<typeof ResumeExtraction>;
 export const extractResumeTask: AiTask<ResumeExtraction> = {
   name: "extract_resume",
   promptVersion: "resume-v1",
+  personal: true,
   maxOutputTokens: 2500,
   schema: ResumeExtraction,
   system: `You extract facts from a student's resume into JSON.
@@ -90,6 +91,7 @@ export type FitNarrative = z.infer<typeof FitNarrative>;
 export const fitCheckTask: AiTask<FitNarrative> = {
   name: "fit_check",
   promptVersion: "fit-v1",
+  personal: true,
   maxOutputTokens: 1200,
   schema: FitNarrative,
   system: `You compare a student's profile with one job and explain the fit honestly.

@@ -1,11 +1,13 @@
 import "./ai-env.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "../../src/db/client.js";
 import { aiRuns, featureFlags } from "../../src/db/schema.js";
 import { AiUnavailableError, runAiTask, type AiTask } from "../../src/ai/runAiTask.js";
-import { breakerOf, ProviderError, setProvidersForTest, type Provider } from "../../src/ai/providers.js";
+import { extractJdTask, extractResumeTask, fitCheckTask } from "../../src/ai/tasks.js";
+import { env } from "../../src/config.js";
+import { breakerOf, providerOf, ProviderError, setProvidersForTest, type Provider } from "../../src/ai/providers.js";
 import { routeFor } from "../../src/ai/routing.js";
 import { Breaker } from "../../src/lib/breaker.js";
 import { bucketOf, clearFlagCache, isEnabled } from "../../src/lib/flags.js";
@@ -105,6 +107,53 @@ describe("model routing and fallback", () => {
     await runAiTask(t, { Q: "same" });
     await runAiTask(t, { Q: "same" });
     expect(g.calls).toHaveLength(1);
+  });
+});
+
+describe("personal data", () => {
+  afterEach(() => void (env.GEMINI_PAID_TIER = false));
+  const setup = () => {
+    const g = fake("gemini", () => JSON.stringify({ answer: "gemini" }));
+    const q = fake("groq", () => JSON.stringify({ answer: "groq" }));
+    setProvidersForTest({ gemini: g.p, groq: q.p });
+    return { g, q };
+  };
+
+  it("never goes to a free-tier Gemini key, even when Groq fails", async () => {
+    const { g } = setup();
+    expect(await runAiTask({ ...task(), personal: true }, { Q: "resume" }, { cache: false })).toEqual({ answer: "groq" });
+    setProvidersForTest({ gemini: g.p, groq: fake("groq", () => new ProviderError("down")).p });
+    await expect(runAiTask({ ...task(), personal: true }, { Q: "resume" }, { cache: false })).rejects.toBeInstanceOf(AiUnavailableError);
+    expect(g.calls).toEqual([]);
+  });
+
+  it("may use Gemini once the key is on a paid plan", async () => {
+    const { g } = setup();
+    env.GEMINI_PAID_TIER = true;
+    await runAiTask({ ...task(), personal: true }, { Q: "resume" }, { cache: false });
+    expect(g.calls).toEqual(["cheap"]);
+  });
+
+  it("resume reading and fit checks are marked personal; job descriptions aren't", () => {
+    expect([extractResumeTask.personal, fitCheckTask.personal, extractJdTask.personal]).toEqual([true, true, undefined]);
+    expect(routeFor("extract_jd").every((r) => r.provider === "gemini")).toBe(true);
+    for (const t of ["extract_resume", "fit_check"]) expect(routeFor(t)[0]?.provider).toBe("groq");
+  });
+});
+
+describe("gemini request", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("calls the v1beta API with low thinking and room for the answer", async () => {
+    const seen: { url: string; body: { generationConfig: { maxOutputTokens: number; thinkingConfig: { thinkingLevel: string } } } }[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init: RequestInit) => {
+      seen.push({ url: String(url), body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"answer":"ok"}' }] } }] }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const res = await providerOf("gemini")!.call({ model: "gemini-helium", system: "s", prompt: "p", task: task() });
+    expect(res.text).toBe('{"answer":"ok"}');
+    expect(seen[0]!.url).toContain("/v1beta/models/gemini-helium:generateContent");
+    expect(seen[0]!.body.generationConfig.thinkingConfig.thinkingLevel).toBe("MINIMAL");
+    expect(seen[0]!.body.generationConfig.maxOutputTokens).toBeGreaterThan(50);
   });
 });
 

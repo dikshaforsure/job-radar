@@ -20,7 +20,9 @@ const Env = z.object({
 
   GEMINI_API_KEY: z.string().optional(),
   /** Model ids change often; set the current one in .env. */
-  GEMINI_MODEL: z.string().default("gemini-flash-latest"),
+  GEMINI_MODEL: z.string().default("gemini-helium"),
+  /** True only when the Gemini key is on a paid API plan. Until then resumes and profiles never go to Gemini. */
+  GEMINI_PAID_TIER: bool("false"),
   /** USD per 1M tokens, used only to estimate spend for the budget cap. */
   AI_PRICE_IN_PER_M: z.coerce.number().default(0.3),
   AI_PRICE_OUT_PER_M: z.coerce.number().default(2.5),
@@ -29,7 +31,7 @@ const Env = z.object({
   AI_ENABLED: bool("true"),
   /** Fallback provider (OpenAI-compatible API). Used when Gemini fails or its circuit is open. */
   GROQ_API_KEY: z.string().optional(),
-  GROQ_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  GROQ_MODEL: z.string().default("openai/gpt-oss-120b"),
   /** Optional JSON {task: ["provider:model", ...]} overriding src/ai/routes.json. */
   AI_ROUTES: z.string().default(""),
   /** Optional JSON {"provider:model": [inPerM, outPerM]} overriding built-in prices. */

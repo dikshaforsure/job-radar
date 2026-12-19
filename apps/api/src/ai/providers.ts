@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { env } from "../config.js";
 import { Breaker } from "../lib/breaker.js";
@@ -35,12 +35,23 @@ export class ProviderError extends Error {
 
 const jsonSchemaOf = (task: AiTask<unknown>) => z.toJSONSchema(task.schema, { target: "draft-7", io: "input" });
 
+/** Long enough for a normal answer, short enough that a student isn't left waiting on an overloaded model. */
+const CALL_TIMEOUT_MS = 20_000;
+/** Thinking tokens count toward the output limit, so a short JSON answer needs room to spare. */
+const THINKING_HEADROOM = 1500;
+
+/** The SDK defaults to the "v1" API, which lacks some models and aliases. "v1beta" has all of them. */
+export const geminiClient = (apiKey: string) => new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
+
+/** These tasks are extraction and short comparison: the lowest thinking level each model accepts. */
+export const thinkingFor = (model: string) => (/helium|flash-lite/.test(model) ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW);
+
 let geminiShared: GoogleGenAI | null = null;
 const gemini: Provider = {
   name: "gemini",
   configured: () => !!env.GEMINI_API_KEY,
   async call({ model, system, prompt, task, ownKey }) {
-    const client = ownKey ? new GoogleGenAI({ apiKey: ownKey }) : (geminiShared ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY! }));
+    const client = ownKey ? geminiClient(ownKey) : (geminiShared ??= geminiClient(env.GEMINI_API_KEY!));
     try {
       const res = await client.models.generateContent({
         model,
@@ -49,9 +60,10 @@ const gemini: Provider = {
           systemInstruction: system,
           responseMimeType: "application/json",
           responseJsonSchema: jsonSchemaOf(task),
-          temperature: 0.1,
-          maxOutputTokens: task.maxOutputTokens,
-          abortSignal: AbortSignal.timeout(45_000),
+          // No temperature: Gemini 4 and Helium ignore it.
+          thinkingConfig: { thinkingLevel: thinkingFor(model) },
+          maxOutputTokens: task.maxOutputTokens + THINKING_HEADROOM,
+          abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
         },
       });
       return {
@@ -73,11 +85,13 @@ const groq: Provider = {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, "content-type": "application/json" },
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: task.maxOutputTokens,
+        ...(model.startsWith("openai/gpt-oss")
+          ? { reasoning_effort: "low", max_completion_tokens: task.maxOutputTokens + THINKING_HEADROOM }
+          : { max_completion_tokens: task.maxOutputTokens }),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: `${system}\n\nReply with one JSON object that matches this JSON Schema:\n${JSON.stringify(jsonSchemaOf(task))}` },

@@ -1,6 +1,6 @@
 {
-  "_comment": "Written by `pnpm ai:eval`: for each task, models in order, cheapest first among those that met the task's eval threshold. Edit by re-running the eval, not by hand.",
-  "extract_jd": ["gemini:gemini-flash-lite-latest", "gemini:gemini-flash-latest", "groq:llama-3.3-70b-versatile"],
-  "extract_resume": ["gemini:gemini-flash-latest", "groq:llama-3.3-70b-versatile"],
-  "fit_check": ["gemini:gemini-flash-latest", "groq:llama-3.3-70b-versatile"]
+  "_comment": "For each task, models in the order they are tried. Set by hand from live checks on 19 Dec 2026. Job descriptions stay off Groq so the worker can't use up its small daily quota, which resumes and fit checks need. Gemini entries on personal tasks are used only for a user's own key or when GEMINI_PAID_TIER is true.",
+  "extract_jd": ["gemini:gemini-3.5-flash-lite", "gemini:gemini-helium"],
+  "extract_resume": ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "gemini:gemini-helium", "gemini:gemini-3.5-flash-lite"],
+  "fit_check": ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "gemini:gemini-helium", "gemini:gemini-3.5-flash-lite"]
 }

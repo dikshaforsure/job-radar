@@ -26,7 +26,12 @@ export interface AiTask<T> {
   system: string;
   schema: ZodType<T>;
   maxOutputTokens: number;
+  /** The input describes a person (resume, profile). Never sent to a provider that may train on it. */
+  personal?: boolean;
 }
+
+/** Google may use free-tier content to improve its products, so personal data needs the paid tier. */
+const mayReceive = (provider: string, personal: boolean) => !personal || provider !== "gemini" || env.GEMINI_PAID_TIER;
 
 
 const startOfDay = () => {
@@ -78,7 +83,7 @@ export async function runAiTask<T>(task: AiTask<T>, input: Record<string, string
   if (!aiAvailable() && !ownKey) throw new AiUnavailableError("AI is not configured.", "disabled");
   const prompt = wrapInput(input);
   // An own key is a Gemini key, so only Gemini models are tried with it.
-  const routes = routeFor(task.name).filter((r) => (ownKey ? r.provider === "gemini" : providerOf(r.provider)?.configured()));
+  const routes = routeFor(task.name).filter((r) => (ownKey ? r.provider === "gemini" : providerOf(r.provider)?.configured() && mayReceive(r.provider, task.personal ?? false)));
   if (!routes.length) throw new AiUnavailableError("AI is not configured.", "disabled");
   // The cache key ignores which model answered: any validated answer for this prompt version is reusable.
   const key = createHash("sha256").update(`${task.name}|${task.promptVersion}|${prompt}`).digest("hex");

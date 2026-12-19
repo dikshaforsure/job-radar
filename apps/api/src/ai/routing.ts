@@ -9,10 +9,10 @@ export interface Route {
 
 /** USD per 1M input/output tokens. Check providers' price pages; override with AI_PRICES. */
 const PRICES: Record<string, [number, number]> = {
-  "gemini:gemini-flash-latest": [0.3, 2.5],
-  "gemini:gemini-flash-lite-latest": [0.1, 0.4],
-  "groq:llama-3.3-70b-versatile": [0.59, 0.79],
-  "groq:llama-3.1-8b-instant": [0.05, 0.08],
+  "gemini:gemini-helium": [1.5, 7.5],
+  "gemini:gemini-3.5-flash-lite": [0.3, 2.5],
+  "groq:openai/gpt-oss-120b": [0.33, 0.71],
+  "groq:openai/gpt-oss-20b": [0.17, 0.36],
 };
 
 const parseJson = <T>(raw: string, what: string): T | null => {
