@@ -46,11 +46,11 @@ export async function sendDailyDigests(): Promise<{ users: number; emailed: numb
     const top = candidates.filter((c) => !already.has(c.id)).slice(0, 5);
     if (!top.length) continue;
     const list = top
-      .map((j) => `<li><a href="${esc(env.PUBLIC_URL)}/jobs/${j.id}">${esc(j.title)}</a> at ${esc(j.companyName)} (${j.score}% match). ${esc(j.reasons[0] ?? "")}</li>`)
+      .map((j) => `<li><a href="${esc(env.PUBLIC_URL)}/jobs/${j.id}">${esc(j.title)}</a> at ${esc(j.companyName)} (${j.score}% match). ${esc(j.reasons[0] ?? "")}${j.source === "adzuna" ? ' Jobs by <a href="https://www.adzuna.in/">Adzuna</a>' : ""}</li>`)
       .join("");
     const html = `<p>Hi ${esc(r.name || "there")},</p><p>${top.length} new job${top.length > 1 ? "s" : ""} posted in the last 24 hours that fit your profile:</p><ul>${list}</ul><p>Apply early; fresh postings get reviewed first.</p>`;
     await sendEmail(r.email, `${top.length} fresh job${top.length > 1 ? "s" : ""} you're eligible for`, html);
-    if (r.chatId) await sendTelegram(r.chatId, [`${top.length} fresh job${top.length > 1 ? "s" : ""} that fit your profile:`, ...top.map((j) => `• ${j.title} at ${j.companyName} (${j.score}%)\n  ${env.PUBLIC_URL}/jobs/${j.id}`)].join("\n"));
+    if (r.chatId) await sendTelegram(r.chatId, [`${top.length} fresh job${top.length > 1 ? "s" : ""} that fit your profile:`, ...top.map((j) => `• ${j.title} at ${j.companyName} (${j.score}%)${j.source === "adzuna" ? " · Jobs by Adzuna (https://www.adzuna.in/)" : ""}\n  ${env.PUBLIC_URL}/jobs/${j.id}`)].join("\n"));
     await db.insert(interactions).values(top.map((j) => ({ userId: r.userId, jobId: j.id, type: "notified" as const }))).onConflictDoNothing();
     emailed++;
   }

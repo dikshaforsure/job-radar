@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Check, Copy, Eye, ExternalLink, Link2, Mail, MessageSquareText, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { AdzunaLabel } from "../components/AdzunaLabel";
 import { Postmark } from "../components/Postmark";
 import { Button, Empty, Field, Input, Notice, PageTitle, Panel, Select, Skeleton, cx, linkButton } from "../components/ui";
 import { api } from "../lib/api";
@@ -179,6 +180,7 @@ interface SavedJob {
   title: string;
   companyName: string;
   applyUrl: string;
+  source: string;
   closedAt: string | null;
   savedAt: string;
 }
@@ -202,6 +204,7 @@ function SavedCard({ job }: { job: SavedJob }) {
             {job.title}
           </Link>
           <p className="text-sm text-inland-600">{job.companyName}</p>
+          {job.source === "adzuna" && <AdzunaLabel className="mt-1.5" />}
         </div>
         {closed && <Postmark label="Closed" date={job.closedAt!} tone="cancel" size={52} />}
       </div>

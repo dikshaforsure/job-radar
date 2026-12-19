@@ -385,7 +385,7 @@ async function publicJobs(): Promise<PublicJob[]> {
   const rows = await db
     .select({ id: jobs.id, title: jobs.title, companyName: jobs.companyName, locationText: jobs.locationText, firstSeenAt: jobs.firstSeenAt, deadline: jobs.deadline, structured: jobs.structured })
     .from(jobs)
-    .where(and(isNull(jobs.closedAt), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), gte(jobs.firstSeenAt, new Date(Date.now() - 14 * 864e5))))
+    .where(and(isNull(jobs.closedAt), ne(jobs.source, "adzuna"), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), gte(jobs.firstSeenAt, new Date(Date.now() - 14 * 864e5))))
     .orderBy(desc(jobs.firstSeenAt))
     .limit(3000);
   const list = rows.map(({ structured: s, ...r }) => ({

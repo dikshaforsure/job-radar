@@ -9,7 +9,8 @@ import { aiExtractJob, companiesDue, ingestCompany } from "./services/jobs.js";
 import { sendDailyDigests } from "./services/digest.js";
 import { isEnabled } from "./lib/flags.js";
 import { processImportBatch } from "./services/careers.js";
-import { ingestAdzuna, purgeOldEmailBodies, sendDueReminders } from "./services/background.js";
+import { adzunaNeedsFirstRun, ingestAdzuna } from "./services/adzuna.js";
+import { purgeOldEmailBodies, sendDueReminders } from "./services/background.js";
 
 if (env.SENTRY_DSN) Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
 // The worker keeps no large caches; the guard still logs when the heap nears its limit.
@@ -91,6 +92,8 @@ await boss.work(Q.digest, async () => {
 
 // Kick off a scan right away on start.
 await boss.send(Q.scan, {});
+// Keys just added: read Adzuna now. At most once every 10 minutes, so restarts don't burn the quota.
+if (await adzunaNeedsFirstRun()) await boss.send(Q.adzuna, {}, { singletonKey: "first-run", singletonSeconds: 600 });
 logger.info("worker started");
 
 const shutdown = async () => {

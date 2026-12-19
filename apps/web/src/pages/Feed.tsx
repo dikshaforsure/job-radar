@@ -3,6 +3,7 @@ import { Bookmark, BookmarkCheck, MapPin, Search, SlidersHorizontal, X } from "l
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { DirectoryRow } from "../components/DirectoryRow";
+import { AdzunaLabel } from "../components/AdzunaLabel";
 import { Postmark } from "../components/Postmark";
 import { Button, CHECK_STYLE, Empty, Input, Notice, PageTitle, Select, Skeleton, Tag, cx, linkButton, type CheckState } from "../components/ui";
 import { api } from "../lib/api";
@@ -85,6 +86,7 @@ function JobRow({ job, onSave, onDismiss }: { job: Item; onSave: (saved: boolean
               {levelLabel(job.level)}
               {job.employerType && job.employerType !== "other" ? ` · ${EMPLOYER_TYPE_LABEL[job.employerType]}` : ""}
             </span>
+            {job.source === "adzuna" && <AdzunaLabel className="relative z-10" />}
           </div>
           {mismatch ? (
             <p className="mt-2 text-sm text-fail">{job.blockers[0]}</p>
@@ -268,7 +270,7 @@ export function FeedPage() {
 
   return (
     <>
-      <PageTitle sub="India roles for freshers from official company boards, ranked for your profile.">Your jobs</PageTitle>
+      <PageTitle sub="India roles for freshers from company job boards and Adzuna, ranked for your profile.">Your jobs</PageTitle>
       <DrivesStrip />
       {!query.isPending && items.length >= 5 && <HiringForYou thin={false} />}
 

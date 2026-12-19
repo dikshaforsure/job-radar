@@ -49,6 +49,8 @@ const Env = z.object({
   /** Optional licensed aggregator (Adzuna). Jobs from it are labelled "Partner". */
   ADZUNA_APP_ID: z.string().optional(),
   ADZUNA_APP_KEY: z.string().optional(),
+  /** API calls per nightly Adzuna run (50 ads each). Keep it under the limits shown in your Adzuna account. */
+  ADZUNA_MAX_CALLS: z.coerce.number().int().min(1).max(1000).default(60),
   /** Master key for BYOK envelope encryption (32 bytes base64, or a long secret). Unset = BYOK off. */
   BYOK_MASTER_KEY: z.string().min(32).optional(),
   /** Requests per 15 minutes per IP for the public eligibility checker. */

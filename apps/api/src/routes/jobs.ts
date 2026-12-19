@@ -54,7 +54,7 @@ jobsRouter.get(
   handler(async (req, res) => {
     const userId = (req as AuthedRequest).userId;
     const rows = await db
-      .select({ id: jobs.id, title: jobs.title, companyName: jobs.companyName, applyUrl: jobs.applyUrl, closedAt: jobs.closedAt, savedAt: interactions.createdAt })
+      .select({ id: jobs.id, title: jobs.title, companyName: jobs.companyName, applyUrl: jobs.applyUrl, closedAt: jobs.closedAt, source: jobs.source, savedAt: interactions.createdAt })
       .from(interactions)
       .innerJoin(jobs, eq(jobs.id, interactions.jobId))
       .leftJoin(applications, and(eq(applications.jobId, jobs.id), eq(applications.userId, userId)))

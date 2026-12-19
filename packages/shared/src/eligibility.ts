@@ -68,7 +68,7 @@ export function evaluateEligibility(profile: Profile, job: JobStructured): Eligi
   if (job.experienceYears) {
     const { min, max } = job.experienceYears;
     const have = profile.experienceMonths / 12;
-    const range = max == null ? `${min}+ years` : `${min}–${max} years`;
+    const range = max === 0 ? "no prior experience" : max == null ? `${min}+ years` : `${min}–${max} years`;
     const haveTxt = have < 1 ? `${profile.experienceMonths} months` : `${have.toFixed(1)} years`;
     if (have + 0.25 >= min) {
       const over = max != null && have > max + 0.5;

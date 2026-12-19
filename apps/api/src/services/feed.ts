@@ -109,10 +109,20 @@ const scoredCache = new Map<string, { key: string; at: number; scored: ReturnTyp
 export const invalidateUserFeed = (userId: string) => void scoredCache.delete(userId);
 onBoardChanged(invalidateUserFeed);
 
+const companyKey = (s: string) =>
+  s.toLowerCase().replace(/\b(pvt|private|ltd|limited|inc|llp|india)\b/g, "").replace(/[^a-z0-9]/g, "");
+
+/** Drop a partner copy (Adzuna) of a role we already have from the company's own board. */
+export function preferOfficial<T extends { source: string; companyName: string; title: string }>(rows: T[]): T[] {
+  const key = (r: T) => `${companyKey(r.companyName)}|${r.title.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+  const official = new Set(rows.filter((r) => r.source !== "adzuna").map(key));
+  return rows.filter((r) => r.source !== "adzuna" || !official.has(key(r)));
+}
+
 function scoreAll(rows: Candidate[], profile: Profile, affinity: Affinity, saved: Set<string>, now: Date) {
   // Companies often post the same role twice (one per city or team). Show it once.
   const seenKey = new Set<string>();
-  return rows
+  return preferOfficial(rows)
     .filter((r) => {
       const k = `${r.companyName}|${r.title.toLowerCase()}|${r.locationText.toLowerCase()}`;
       if (seenKey.has(k)) return false;
@@ -157,6 +167,8 @@ export async function buildFeed(userId: string, profile: Profile, f: FeedFilters
       if (f.freshOnly && !r.fresh) return false;
       if (q && !r.title.toLowerCase().includes(q) && !r.companyName.toLowerCase().includes(q)) return false;
       if (f.eligibleOnly && r.eligibility !== "eligible") return false;
+      // A partner ad is a snippet: "no rules found" there doesn't mean the posting has none.
+      if (f.eligibleOnly && r.source === "adzuna" && !r.eligibilityChecks.length) return false;
       if (f.jobType && s.jobType !== f.jobType) return false;
       if (f.mode && s.mode !== f.mode) return false;
       if (f.employerType && r.employerType !== f.employerType) return false;

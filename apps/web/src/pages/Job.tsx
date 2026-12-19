@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, BookmarkCheck, ChevronLeft, ExternalLink, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { AdzunaLabel } from "../components/AdzunaLabel";
 import { Postmark } from "../components/Postmark";
 import { Button, CheckIcon, Empty, Notice, Panel, Skeleton, Tag, Textarea, cx, linkButton } from "../components/ui";
 import { api } from "../lib/api";
@@ -203,7 +204,8 @@ export function JobPage() {
   const pay = payLabel(s.pay, s.jobType);
   const closed = Boolean(job.closedAt);
   const misses = eligibility?.overall === "eligible" ? softMisses(eligibility.checks) : null;
-  const overall = misses ? { text: `Nothing here rules you out, but you don't match what they ask for on ${misses}.`, tone: "info" as const } : !eligibility ? null : eligibility.checks.length === 0 ? { text: "This posting states no batch, degree, CGPA or backlog rules.", tone: "plain" as const } : OVERALL[eligibility.overall];
+  const partner = job.source === "adzuna";
+  const overall = partner && eligibility?.overall === "eligible" && !misses ? { text: "Nothing in this summary rules you out. Read the full posting for batch, degree and CGPA rules before you apply.", tone: "info" as const } : misses ? { text: `Nothing here rules you out, but you don't match what they ask for on ${misses}.`, tone: "info" as const } : !eligibility ? null : eligibility.checks.length === 0 ? { text: "This posting states no batch, degree, CGPA or backlog rules.", tone: "plain" as const } : OVERALL[eligibility.overall];
 
   return (
     <article className="mx-auto max-w-3xl">
@@ -223,10 +225,11 @@ export function JobPage() {
               {s.jobType !== "unknown" && <Tag>{s.jobType === "internship" ? "Internship" : "Full-time"}</Tag>}
               {pay && <Tag className="tnum">{pay}</Tag>}
               <Tag tone="postmark">First seen {ago(job.firstSeenAt)}</Tag>
+              {partner && <AdzunaLabel />}
             </div>
           </div>
           {closed ? (
-            <Postmark label="Closed" date={job.closedAt!} tone="cancel" size={68} animate title="Posting closed: taken down by the company" />
+            <Postmark label="Closed" date={job.closedAt!} tone="cancel" size={68} animate title={partner ? "Posting no longer listed" : "Posting closed: taken down by the company"} />
           ) : (
             <Postmark label="First seen" date={job.firstSeenAt} size={68} />
           )}
@@ -246,7 +249,7 @@ export function JobPage() {
           )}
           {!closed && (
             <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className={linkButton(application ? "primary" : "secondary")}>
-              Apply on {job.companyName}'s site <ExternalLink className="size-4" aria-hidden />
+              {partner ? "See the full posting" : `Apply on ${job.companyName}'s site`} <ExternalLink className="size-4" aria-hidden />
             </a>
           )}
           {application ? (

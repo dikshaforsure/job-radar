@@ -60,7 +60,7 @@ export async function computeCompanyStats(now = new Date()) {
   const open = await db
     .select({ name: jobs.companyName, n: sql<number>`count(*)::int` })
     .from(jobs)
-    .where(and(isNull(jobs.closedAt), eq(jobs.hidden, false), eq(jobs.isIndia, true)))
+    .where(and(isNull(jobs.closedAt), ne(jobs.source, "adzuna"), eq(jobs.hidden, false), eq(jobs.isIndia, true)))
     .groupBy(jobs.companyName);
   const openBySlug = new Map<string, number>();
   for (const o of open) openBySlug.set(slugify(o.name), (openBySlug.get(slugify(o.name)) ?? 0) + o.n);
@@ -95,7 +95,7 @@ export async function getInsights() {
   const rows = await db
     .select({ structured: jobs.structured })
     .from(jobs)
-    .where(and(isNull(jobs.closedAt), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), gte(jobs.firstSeenAt, new Date(Date.now() - 60 * 864e5))))
+    .where(and(isNull(jobs.closedAt), ne(jobs.source, "adzuna"), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), gte(jobs.firstSeenAt, new Date(Date.now() - 60 * 864e5))))
     .limit(10000);
   const data = {
     ...marketInsights(rows.map((r) => ({ structured: r.structured, city: r.structured.locations.find((l) => l.city)?.city ?? null }))),

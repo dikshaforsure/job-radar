@@ -38,7 +38,11 @@ export async function upsertPostings(
     const structured = extractJobRules({ title: p.title, locationText: p.locationText, descriptionText: p.descriptionText });
     if (p.deadline && !structured.deadline) structured.deadline = p.deadline;
     // Feeds from known ATS hosts are the company's own; career pages and partners get the scam check.
-    const scam = p.source === "jsonld" || p.source === "adzuna" ? checkScam({ text: `${p.title}\n${p.descriptionText}`, url: p.applyUrl, companyName: p.companyName ?? opts.companyName }) : null;
+    // Adzuna links all go to adzuna.in, which never matches the employer's name, so the link is left out.
+    const scam =
+      p.source === "jsonld" || p.source === "adzuna"
+        ? checkScam({ text: `${p.title}\n${p.descriptionText}`, url: p.source === "adzuna" ? null : p.applyUrl, companyName: p.companyName ?? opts.companyName })
+        : null;
     return {
       dedupeKey: dedupeKeyFor(p, opts.boardToken),
       trust: opts.trust ?? (p.source === "adzuna" ? ("partner" as const) : ("official" as const)),
