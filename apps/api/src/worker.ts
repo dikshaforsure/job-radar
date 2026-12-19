@@ -1,11 +1,11 @@
 import * as Sentry from "@sentry/node";
 import { computeCompanyStats } from "./services/phase2.js";
 import { PgBoss } from "pg-boss";
-import { env } from "./config.js";
+import { aiAvailable, env } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { pool } from "./db/client.js";
 import { startMemoryGuard } from "./lib/memoryGuard.js";
-import { aiExtractJob, companiesDue, ingestCompany } from "./services/jobs.js";
+import { aiExtractJob, companiesDue, ingestCompany, jobsToExtract } from "./services/jobs.js";
 import { sendDailyDigests } from "./services/digest.js";
 import { isEnabled } from "./lib/flags.js";
 import { processImportBatch } from "./services/careers.js";
@@ -66,7 +66,9 @@ await boss.work(Q.companyStats, async () => void (await computeCompanyStats()));
 await boss.work(Q.scan, async () => {
   const due = await companiesDue(100);
   for (const c of due) await boss.send(Q.company, { companyId: c.id }, { singletonKey: `company-${c.id}`, retryLimit: 2, retryBackoff: true });
-  logger.info({ queued: due.length }, "ingest scan");
+  const unread = aiAvailable() ? await jobsToExtract() : [];
+  for (const id of unread) await boss.send(Q.extract, { jobId: id }, { singletonKey: `extract-${id}`, singletonSeconds: 600, retryLimit: 1 });
+  logger.info({ queued: due.length, aiQueued: unread.length }, "ingest scan");
 });
 
 await boss.work<{ companyId: number }>(Q.company, { batchSize: env.WORKER_BATCH }, async (batch) => {

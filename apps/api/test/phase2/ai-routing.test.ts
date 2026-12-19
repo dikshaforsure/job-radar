@@ -11,7 +11,8 @@ import { breakerOf, providerOf, ProviderError, setProvidersForTest, type Provide
 import { routeFor } from "../../src/ai/routing.js";
 import { Breaker } from "../../src/lib/breaker.js";
 import { bucketOf, clearFlagCache, isEnabled } from "../../src/lib/flags.js";
-import { uid } from "../phase1/helpers.js";
+import { aiExtractJob, jobsToExtract } from "../../src/services/jobs.js";
+import { makeJob, removeJobs, uid } from "../phase1/helpers.js";
 
 const task = (name = "t_route"): AiTask<{ answer: string }> => ({ name, promptVersion: `v-${uid()}`, system: "Answer.", schema: z.object({ answer: z.string() }), maxOutputTokens: 50 });
 
@@ -138,6 +139,18 @@ describe("personal data", () => {
     expect([extractResumeTask.personal, fitCheckTask.personal, extractJdTask.personal]).toEqual([true, true, undefined]);
     expect(routeFor("extract_jd").every((r) => r.provider === "gemini")).toBe(true);
     for (const t of ["extract_resume", "fit_check"]) expect(routeFor(t)[0]?.provider).toBe("groq");
+  });
+});
+
+describe("reading stored jobs", () => {
+  it("picks up a job AI never read, and drops it once read", async () => {
+    const job = await makeJob();
+    expect(await jobsToExtract(1000)).toContain(job.id);
+    const jd = { level: "new_grad", batches: [2026], experienceMin: null, experienceMax: null, degrees: null, branches: null, minCgpa: null, minCgpaScale: null, maxActiveBacklogs: null, mustHaveSkills: ["Java"], niceToHaveSkills: [], stipendMonthlyInr: null, ctcLpaMin: null, ctcLpaMax: null, requiresForeignWorkAuth: false, deadline: null, ambiguities: [] };
+    setProvidersForTest({ gemini: fake("gemini", () => JSON.stringify(jd)).p, groq: fake("groq", () => "{}").p });
+    expect(await aiExtractJob(job.id)).toBe("done");
+    expect(await jobsToExtract(1000)).not.toContain(job.id);
+    await removeJobs();
   });
 });
 

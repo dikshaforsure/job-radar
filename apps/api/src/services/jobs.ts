@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { fetchBoard, parseJsonLdJobs, type BoardRef, type FetchResult, type NormalizedPosting } from "@jobradar/ats";
 import { checkScam, extractJobRules, isEntryLevel, isIndiaEligible, isTechRole, mergeStructured, prettyCompanyName, type JobStructured } from "@jobradar/shared";
 import { env } from "../config.js";
@@ -216,6 +216,20 @@ export async function addCompany(ref: BoardRef | { ats: "jsonld"; token: string 
     .onConflictDoUpdate({ target: [companies.ats, companies.token], set: { active: true } })
     .returning();
   return row!;
+}
+
+/**
+ * Open jobs students see that AI hasn't read yet, newest first. Boards that answer "not modified" are
+ * skipped whole, so without this a job stored while AI was off or failing would never be read.
+ */
+export async function jobsToExtract(limit = 40): Promise<string[]> {
+  const rows = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(isNull(jobs.closedAt), eq(jobs.hidden, false), eq(jobs.isIndia, true), eq(jobs.isTech, true), eq(jobs.isEntry, true), sql`${jobs.structuredHash} is distinct from ${jobs.rawHash}`))
+    .orderBy(desc(jobs.firstSeenAt))
+    .limit(limit);
+  return rows.map((r) => r.id);
 }
 
 export async function companiesDue(limit = 50) {

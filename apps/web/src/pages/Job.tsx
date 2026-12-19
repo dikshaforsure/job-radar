@@ -90,8 +90,9 @@ function FitCheck({ jobId }: { jobId: string }) {
                   ))}
                   {d.narrative?.gaps.map((g) => (
                     <li key={g.quote} className="ml-6 text-sm">
-                      {g.point} {g.suggestion}
+                      <span className="block font-semibold">{g.point}</span>
                       <q className="mt-0.5 block text-[13px] text-inland-500">{g.quote}</q>
+                      <span className="mt-0.5 block text-inland-700">{g.suggestion}</span>
                     </li>
                   ))}
                 </ul>

@@ -90,12 +90,13 @@ export type FitNarrative = z.infer<typeof FitNarrative>;
 
 export const fitCheckTask: AiTask<FitNarrative> = {
   name: "fit_check",
-  promptVersion: "fit-v1",
+  promptVersion: "fit-v2",
   personal: true,
   maxOutputTokens: 1200,
   schema: FitNarrative,
-  system: `You compare a student's profile with one job and explain the fit honestly.
+  system: `You compare a student's profile with one job and explain the fit honestly, speaking to the student.
 Rules:
+- Always say "you" and "your", never "the candidate" or "the student".
 - Every strength must include a quote copied word-for-word from the PROFILE block.
 - Every gap must include a quote copied word-for-word from the JOB block.
 - At most 4 strengths and 4 gaps. Plain words, no hype, no promises about getting selected.
