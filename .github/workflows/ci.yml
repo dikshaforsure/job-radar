@@ -75,7 +75,7 @@ jobs:
       - run: pnpm e2e
       # Extension: autofill on saved ATS form pages (extensions need a display).
       - run: xvfb-run -a pnpm e2e:extension
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-traces
