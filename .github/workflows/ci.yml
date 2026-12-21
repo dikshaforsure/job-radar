@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       # .npmrc points the pnpm store at the developer's F: drive; CI uses its own.
       - run: rm -f .npmrc
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -64,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rm -f .npmrc
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rm -f .npmrc
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 22
