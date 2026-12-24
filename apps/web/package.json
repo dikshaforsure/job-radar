@@ -12,14 +12,14 @@
   "dependencies": {
     "@fontsource/mukta": "^5.3.1",
     "@jobradar/shared": "workspace:^",
-    "@tanstack/query-sync-storage-persister": "^5.108.7",
-    "@tanstack/react-query": "^5.108.7",
-    "@tanstack/react-query-persist-client": "^5.108.7",
-    "better-auth": "^1.7.30",
-    "lucide-react": "^1.93.0",
+    "@tanstack/query-sync-storage-persister": "^5.108.9",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-query-persist-client": "^5.108.9",
+    "better-auth": "^1.7.31",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.4"
+    "react-router": "^8.5.5"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -27,8 +27,8 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }
