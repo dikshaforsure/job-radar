@@ -139,8 +139,8 @@ importers:
   apps/email-worker:
     dependencies:
       postal-mime:
-        specifier: ^2.4.4
-        version: 2.7.6
+        specifier: ^4.2.1
+        version: 4.2.1
     devDependencies:
       typescript:
         specifier: ^7.0.2
@@ -2709,8 +2709,9 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  postal-mime@2.7.6:
-    resolution: {integrity: sha512-UUlyE2KlxmvwMGq060onF/VWU3zD6dVW31FwokQ5v26jWd35fbs2MoTFzh+jXnPwAyV2MULMKXcBInGOl5TO6Q==}
+  postal-mime@4.2.1:
+    resolution: {integrity: sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q==}
+    engines: {node: '>=20'}
 
   postcss-load-config@6.0.1:
     resolution: {integrity: sha512-oPtTM4oerL+UXmx+93ytZVN82RrlY/wPUV8IeDxFrzIjXOLF1pN+EmKPLbubvKHT2HC20xXsCAH2Z+CKV6Oz/g==}
@@ -5158,7 +5159,7 @@ snapshots:
     dependencies:
       playwright-core: 1.66.0
 
-  postal-mime@2.7.6: {}
+  postal-mime@4.2.1: {}
 
   postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(tsx@4.23.16):
     dependencies:
